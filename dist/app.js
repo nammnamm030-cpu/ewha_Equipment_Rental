@@ -984,9 +984,10 @@ async function submitStudentCheck(event) {
   const studentNumber = validation.validateStudentNumber(form.elements.studentNumber.value);
   const error = form.querySelector("#authError");
   const isOperatorLogin = elements.authDialog.dataset.next === "operator";
+  const isOperatorAccount = isOperatorLogin || studentNumber.value === operatorStudentNumber;
   const firstError = (authMode === "login" ? [studentNumber, { valid: password.length >= 4, message: "비밀번호를 4자 이상 입력해주세요." }] : [name, studentNumber, email, { valid: password.length >= 4, message: "비밀번호를 4자 이상 입력해주세요." }]).find((result) => !result.valid);
   if (firstError) { error.textContent = firstError.message; return; }
-  if (isOperatorLogin) {
+  if (isOperatorAccount) {
     if (authMode !== "login" || studentNumber.value !== operatorStudentNumber) { error.textContent = "운영자 학번 또는 비밀번호를 확인해주세요."; return; }
     const adapter = window.BorrowbomSupabase;
     if (!adapter?.isReady()) { error.textContent = "Supabase Auth 연결을 확인할 수 없습니다. 잠시 후 다시 시도해주세요."; return; }
@@ -996,7 +997,7 @@ async function submitStudentCheck(event) {
     try { signInResult = await adapter.client.auth.signInWithPassword({ email: operatorEmail, password }); }
     catch (_) { submit.disabled = false; error.textContent = "Supabase Auth 연결에 실패했습니다. 네트워크 연결을 확인해주세요."; return; }
     const { data, error: signInError } = signInResult;
-    if (signInError || !data?.user) { submit.disabled = false; error.textContent = "Supabase Auth 로그인이 실패했습니다. 학번과 비밀번호를 확인해주세요."; return; }
+    if (signInError || !data?.user) { submit.disabled = false; error.textContent = "운영자 로그인이 되지 않았습니다. Supabase Auth 계정 등록 여부와 비밀번호를 확인해주세요."; return; }
     let verifyResult;
     try { verifyResult = await adapter.client.auth.getUser(); }
     catch (_) { await adapter.client.auth.signOut(); submit.disabled = false; error.textContent = "로그인 권한을 확인하지 못했습니다. 다시 시도해주세요."; return; }
