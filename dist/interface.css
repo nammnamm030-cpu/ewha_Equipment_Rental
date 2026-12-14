@@ -59,11 +59,11 @@
   .hero-watermark img { width: 100%; height: 100%; object-fit: contain; opacity: .24; filter: brightness(0) invert(1); transform: none; }
   .hero-visual { display: none !important; }
   .hero-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 100%; max-width: none; margin: 0; }
-  .hero-actions .primary-action, .hero-actions .hero-return, .hero-actions .qr-hero-button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; min-width: 0; min-height: 72px; padding: 8px; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #fff; font-size: 14px; font-weight: 650; line-height: 1.25; white-space: nowrap; }
+  .hero-actions .primary-action, .hero-actions .hero-return, .hero-actions .qr-hero-button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; min-width: 0; min-height: 72px; padding: 8px; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #fff; font-size: 16px; font-weight: 650; line-height: 1.25; white-space: nowrap; }
   .hero-actions .primary-action:hover, .hero-actions .hero-return:hover, .hero-actions .qr-hero-button:hover { background: rgb(255 255 255 / 7%); box-shadow: none; }
-  .hero-menu-icon { display: block; width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .hero-menu-icon { display: block; width: 36px; height: 36px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .hero-actions > button > .hero-menu-icon { display: block !important; visibility: visible; opacity: 1; }
-  .qr-icon { width: 20px; height: 20px; }
+  .qr-icon { width: 36px; height: 36px; }
   .hero-actions .text-action { display: block; grid-column: 1 / -1; justify-self: end; width: auto; margin: 0; padding: 0; color: #bed4c7; font-size: 13px; font-weight: 400; }
   .text-action strong { margin-left: 8px; font-weight: 550; border-bottom: 1px solid #90ae9d; }
   .trust-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(1240px, calc(100% - 80px)); margin: 0 auto; border-top: 1px solid #396b50; background: transparent; }
