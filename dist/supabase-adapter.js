@@ -160,6 +160,14 @@
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
       return this.client.from("rental_requests").update({ status: status }).eq("id", requestId).select("id,status").single();
     },
+    async setRentalReturnHold(returnRequestId, equipmentId, note) {
+      if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
+      return this.client.rpc("admin_set_rental_return_hold", {
+        p_return_request_id: returnRequestId,
+        p_equipment_id: equipmentId,
+        p_note: note || ""
+      });
+    },
     async cancelStudentRentalRequest(requestId, profile) {
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
       return this.client.rpc("cancel_student_rental_request", {

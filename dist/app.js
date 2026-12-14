@@ -1594,7 +1594,7 @@ async function refreshOperatorApplications(profile) {
     const activeParent = ["renting", "return_hold"].includes(parentStatus);
     const legacyCheckedOut = activeParent && !item.checked_out_at && linkedItem?.status === "대여 중";
     const remoteStatus = item.returned_at ? "returned" : item.return_requested_at ? "return_hold" : item.checked_out_at || legacyCheckedOut ? "renting" : (linkedItem?.status === "승인 후 수령 대기" && activeParent ? "approved" : parentStatus);
-    return { id: `REMOTE-${request.id}-${item.equipment_id}`, remoteRequestId: request.id, sourceRequestId: request.source_request_id, equipmentId: item.equipment_id, assetNo: item.asset_no_snapshot, name: item.equipment_name_snapshot, category: linkedItem?.category || "", symbol: linkedItem ? symbolForCategory(linkedItem.category) : "", color: linkedItem?.color || "#e8f1ec", requesterName: request.requester_name, requesterPhone: request.requester_phone, requesterEmail: request.requester_email, studentNumber: request.student_number, purpose: request.purpose, startDate: request.start_date, endDate: request.end_date, location: linkedItem?.location || "309호", status: remoteStatus, requestStatus: request.status, requestType: request.request_type || "대여", returnComponents: linkedItem?.components || [], checkedOutAt: item.checked_out_at, checkedOutBy: item.checked_out_by, returnRequestedAt: item.return_requested_at, returnedAt: item.returned_at, returnedBy: item.returned_by, reviewReason: request.note || "", createdAt: request.created_at };
+    return { id: `REMOTE-${request.id}-${item.equipment_id}`, remoteRequestId: request.id, sourceRequestId: request.source_request_id, equipmentId: item.equipment_id, assetNo: item.asset_no_snapshot, name: item.equipment_name_snapshot, category: linkedItem?.category || "", symbol: linkedItem ? symbolForCategory(linkedItem.category) : "", color: linkedItem?.color || "#e8f1ec", requesterName: request.requester_name, requesterPhone: request.requester_phone, requesterEmail: request.requester_email, studentNumber: request.student_number, purpose: request.purpose, startDate: request.start_date, endDate: request.end_date, location: linkedItem?.location || "309호", status: remoteStatus, requestStatus: request.status, requestType: request.request_type || "대여", returnComponents: linkedItem?.components || [], checkedOutAt: item.checked_out_at, checkedOutBy: item.checked_out_by, returnRequestedAt: item.return_requested_at, returnedAt: item.returned_at, returnedBy: item.returned_by, returnReviewStatus: item.processing_note && !item.returned_at ? "return_hold" : "", returnReviewReason: item.processing_note || "", reviewReason: request.note || "", createdAt: request.created_at };
   }));
   const remoteKeys = new Set();
   remoteApplications.forEach((remote) => {
@@ -1648,6 +1648,8 @@ async function refreshStudentRentalApplications(profile) {
         returnRequestedAt: item.return_requested_at,
         returnedAt: item.returned_at,
         returnedBy: item.returned_by,
+        returnReviewStatus: item.processing_note && !item.returned_at ? "return_hold" : "",
+        returnReviewReason: item.processing_note || "",
         requestType: request.request_type || "대여",
         requestStatus: request.status,
         createdAt: request.created_at
@@ -2007,12 +2009,24 @@ function renderOperatorDashboard(profile) {
     if (nextStatus === "returned" && [...card.querySelectorAll("[data-return-component]")].some((checkbox) => !checkbox.checked)) { showToast("반납 구성품을 모두 확인해주세요."); return false; }
     if (nextStatus === "rejected" && !reason) { showToast("거절 사유를 입력해주세요."); return false; }
     if (request.remoteRequestId && window.BorrowbomSupabase?.isReady()) {
+      const returnRequest = state.applications.find((entry) =>
+        (entry.requestType || "대여") === "반납" &&
+        entry.sourceRequestId === request.remoteRequestId &&
+        entry.equipmentId === request.equipmentId &&
+        !["returned", "반납 완료"].includes(entry.status)
+      );
+      const returnRequestId = request.returnRequestRemoteId || returnRequest?.remoteRequestId;
       if (nextStatus === "returned") {
         const result = await window.BorrowbomSupabase.completeRentalItemReturns(request.sourceRequestId || request.remoteRequestId, [request.equipmentId]);
         const outcome = result?.data?.results?.[0];
         if (result?.error || outcome?.ok === false) { showToast(`반납 상태를 저장하지 못했어요: ${outcome?.reason || result?.error?.message || "권한과 연결을 확인해주세요."}`); return false; }
+      } else if (nextStatus === "return_hold") {
+        if (!returnRequestId) { showToast("연결된 반납 신청을 찾을 수 없습니다. 목록을 새로고침해주세요."); return false; }
+        const result = await window.BorrowbomSupabase.setRentalReturnHold(returnRequestId, request.equipmentId, reason);
+        if (result?.error) { showToast("보류 메모를 저장하지 못했어요. 관리자 권한과 연결을 확인해주세요."); return false; }
       } else {
-        const result = await window.BorrowbomSupabase.updateRentalRequestStatus(request.remoteRequestId, nextStatus === "rejected" ? "거절" : "반납 확인 대기");
+        if (!returnRequestId) { showToast("연결된 반납 신청을 찾을 수 없습니다. 목록을 새로고침해주세요."); return false; }
+        const result = await window.BorrowbomSupabase.updateRentalRequestStatus(returnRequestId, nextStatus === "rejected" ? "거절" : "반납 확인 대기");
         if (result?.error) { showToast("반납 상태를 저장하지 못했어요. 권한과 연결을 확인해주세요."); return false; }
       }
     }
@@ -2674,7 +2688,7 @@ function renderRentals() {
       <div class="rental-equipment-actions">
         ${["renting", "overdue", "extension-review"].includes(displayState.key) ? `${displayState.key !== "extension-review" ? `<button class="rental-extension-button" type="button" data-extension-rental="${escapeHtml(rental.id)}">연장</button>` : ""}<button class="rental-return-button" type="button" data-return-one="${escapeHtml(rental.equipmentId)}">반납 신청</button>` : ""}
         ${["returned", "rejected", "cancelled"].includes(rental.status) ? `<button class="rental-print-button" type="button" data-print-rental="${escapeHtml(rental.id)}">내역</button>` : ""}
-        ${rental.returnReviewStatus ? `<small class="return-review-message">반납 ${rental.returnReviewStatus === "returned" ? "승인" : rental.returnReviewStatus === "rejected" ? "거절" : "보류"}${rental.returnReviewReason ? ` · ${escapeHtml(rental.returnReviewReason)}` : ""}</small>` : ""}
+        ${rental.returnReviewStatus ? `<small class="return-review-message">반납 ${rental.returnReviewStatus === "returned" ? "승인" : rental.returnReviewStatus === "rejected" ? "거절" : "보류"}${rental.returnReviewReason ? ` (${escapeHtml(rental.returnReviewReason)})` : ""}</small>` : ""}
       </div>
     </article>`;
   };
