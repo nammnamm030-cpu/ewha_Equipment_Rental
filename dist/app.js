@@ -92,8 +92,8 @@ const operatorName = "조아현";
 const operatorStudentNumber = "262MZG03";
 const operatorPassword = "whdkgus12@";
 const translations = {
-  ko: { brand: "이화여자대학교 조형예술대학 장비대여", equipment: "장비 찾기", guide: "이용 안내", rentals: "나의 대여", basket: "대여 바구니", return: "반납 신청하기", rent: "대여하기", heroDesc: "필요한 장비를 찾고, 가능한 시간을 확인하고, 바로 빌린다.", search: "장비명 또는 용도 검색", available: "대여 가능만", reset: "필터 초기화", detail: "상세 보기", unavailable: "대여 불가", addCart: "대여 바구니에 담기", cartEmpty: "대여 바구니가 비어 있어요", studentCheck: "학생 확인", rentalStudentCheck: "대여 학생 확인", returnStudentCheck: "반납 신청하기", name: "이름", studentNumber: "학번", email: "학교 이메일", phone: "전화번호", purpose: "이용 목적", pastRentals: "과거 대여 내역", componentCheck: "구성품을 모두 확인했나요?", languageLabel: "한국어", themeLight: "라이트 모드", themeDark: "나이트 모드" },
-  en: { brand: "Ewha Womans University College of Art Equipment Rental", equipment: "Find equipment", guide: "Guide", rentals: "My rentals", basket: "Rental cart", return: "Return", rent: "Rent", heroDesc: "Find the equipment you need, check availability, and rent it.", search: "Search equipment or purpose", available: "Available only", reset: "Reset filters", detail: "View details", unavailable: "Unavailable", addCart: "Add to rental cart", cartEmpty: "Your rental cart is empty", studentCheck: "Student check", rentalStudentCheck: "Rental student check", returnStudentCheck: "Return student check", name: "Name", studentNumber: "Student number", email: "School email", phone: "Phone", purpose: "Purpose", pastRentals: "Past rentals", componentCheck: "Have you checked all components?", languageLabel: "English", themeLight: "Light mode", themeDark: "Dark mode" }
+  ko: { brand: "이화여자대학교 조형예술대학 장비대여", brandShort: "이화여자대학교 조형예술대학", equipment: "장비 찾기", guide: "이용 안내", rentals: "나의 대여", basket: "대여 바구니", return: "반납 신청하기", rent: "대여하기", heroDesc: "필요한 장비를 찾고, 가능한 시간을 확인하고, 바로 빌린다.", search: "장비명 또는 용도 검색", available: "대여 가능만", reset: "필터 초기화", detail: "상세 보기", unavailable: "대여 불가", addCart: "대여 바구니에 담기", cartEmpty: "대여 바구니가 비어 있어요", studentCheck: "학생 확인", rentalStudentCheck: "대여 학생 확인", returnStudentCheck: "반납 신청하기", name: "이름", studentNumber: "학번", email: "학교 이메일", phone: "전화번호", purpose: "이용 목적", pastRentals: "과거 대여 내역", componentCheck: "구성품을 모두 확인했나요?", languageLabel: "한국어", themeLight: "라이트 모드", themeDark: "나이트 모드" },
+  en: { brand: "Ewha Womans University College of Art Equipment Rental", brandShort: "Ewha Womans University College of Art", equipment: "Find equipment", guide: "Guide", rentals: "My rentals", basket: "Rental cart", return: "Return", rent: "Rent", heroDesc: "Find the equipment you need, check availability, and rent it.", search: "Search equipment or purpose", available: "Available only", reset: "Reset filters", detail: "View details", unavailable: "Unavailable", addCart: "Add to rental cart", cartEmpty: "Your rental cart is empty", studentCheck: "Student check", rentalStudentCheck: "Rental student check", returnStudentCheck: "Return student check", name: "Name", studentNumber: "Student number", email: "School email", phone: "Phone", purpose: "Purpose", pastRentals: "Past rentals", componentCheck: "Have you checked all components?", languageLabel: "English", themeLight: "Light mode", themeDark: "Dark mode" }
 };
 function t(key) { return (translations[state.language] || translations.ko)[key] || translations.ko[key] || key; }
 const statusLabels = { applied: "신청", approved: "승인", renting: "대여 중", returned: "반납 완료", cancelled: "신청 취소" };
@@ -233,7 +233,7 @@ function applyTheme() {
 function applyLanguage() {
   document.documentElement.lang = state.language === "en" ? "en" : "ko";
   const map = {
-    ".brand-copy strong": t("brand"), ".desktop-nav a:nth-child(1)": t("equipment"), ".desktop-nav a:nth-child(2)": t("guide"), ".desktop-nav a:nth-child(3)": t("rentals"),
+    ".site-header .brand-copy strong": t("brandShort"), ".desktop-nav a:nth-child(1)": t("equipment"), ".desktop-nav a:nth-child(2)": t("guide"), ".desktop-nav a:nth-child(3)": t("rentals"),
     "#basketButton span:nth-of-type(1)": t("basket"), "#returnButton": t("return"), "#rentButton": t("rent"), "#heroReturnButton": t("return"), "#heroDescription": "장비를 선택하고 대여 일정을 신청하세요.",
     "#searchInput": t("search"), ".availability-label": t("available"), "#resetFilters": t("reset"), "#equipmentTitle": state.language === "en" ? "Which equipment would you like to rent?" : "어떤 장비를 대여하시겠습니까?",
     "#rentalsTitle": t("rentals"), "#basketTitle": t("basket"), "#returnTitle": t("return"), "#languageToggle": state.language === "ko" ? "EN" : "한글"
@@ -243,7 +243,7 @@ function applyLanguage() {
   document.querySelectorAll(".desktop-nav [data-nav-modal]").forEach((node, index) => { node.textContent = navLabels[index] || node.textContent; });
   document.querySelectorAll("[data-nav-modal='guide'].text-action").forEach((node) => { node.innerHTML = state.language === "en" ? "New here? <strong>Guide</strong>" : "처음이신가요? <strong>이용 안내</strong>"; });
   document.title = t("brand");
-  document.querySelectorAll(".brand-copy strong").forEach((node) => { node.textContent = t("brand"); });
+  document.querySelectorAll(".site-header .brand-copy strong").forEach((node) => { node.textContent = t("brandShort"); });
   const footerDescription = document.querySelector(".footer-inner > div > p");
   if (footerDescription) footerDescription.textContent = state.language === "en" ? "Ewha Womans University College of Art equipment rental service" : "이화여자대학교 조형예술대학 장비대여 서비스";
   const validation = getStudentValidation();

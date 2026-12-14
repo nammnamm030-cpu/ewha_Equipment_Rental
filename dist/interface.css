@@ -79,7 +79,7 @@
   .search-panel { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: center; padding: 0; margin-bottom: 20px; border: 0; box-shadow: none; background: transparent; }
   .search-box { display: flex; align-items: center; width: 100%; min-width: 0; max-width: 680px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
   .search-box input { display: block; flex: 1; width: 0; min-width: 0; height: 50px; padding: 0 14px 0 0; color: var(--ink); background: transparent; font-size: 16px; border: 0; outline: 0; }
-  .search-box svg { width: 20px; margin: 0 14px; color: #738077; }
+  .search-box svg { position: static; top: auto; left: auto; flex: 0 0 20px; width: 20px; margin: 0 12px 0 14px; color: #738077; }
   .availability-toggle { border: 0; background: transparent; font-size: 14px; white-space: nowrap; padding: 0; min-height: 44px; }
   .category-filters, .picker-category-filters { display: flex; gap: 8px; margin: 0 0 22px; padding: 0 0 3px; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: thin; }
   .filter-button { min-height: 40px; padding: 0 17px; border: 1px solid var(--line); border-radius: 5px; background: #fff; color: #58645c; font-size: 14px; font-weight: 550; white-space: nowrap; flex-shrink: 0; }
