@@ -2593,9 +2593,16 @@ function renderRentals() {
     String(rental.requesterName || "").trim() === name
   ).map((rental) => ({ ...rental, status: normalizeRentalStatus(rental.status) }));
   const extensionRequests = readStorage(storageKeys.extensions, []);
-  const returnRequests = state.applications.filter((request) => request.requestType === "반납" && request.status !== "returned");
+  const returnRequests = state.applications.filter((request) =>
+    request.requestType === "반납" && normalizeRentalStatus(request.status) !== "returned"
+  );
   const today = toLocalIso(new Date());
   const getRentalState = (rental) => {
+    // A stale cached return-request row must never override the authoritative
+    // completed status of the corresponding rental item.
+    if (["returned", "rejected", "cancelled"].includes(rental.status)) {
+      return { label: ({ returned: "반납 완료", rejected: "신청 거절", cancelled: "신청 취소" })[rental.status], key: rental.status };
+    }
     if (rental.status === "renting" && rental.endDate < today) return { label: "연체", key: "overdue" };
     if (returnRequests.some((request) => request.equipmentId === rental.equipmentId && request.requesterEmail === rental.requesterEmail && ["applied", "신청", "보류", "return_hold"].includes(request.status))) return { label: "반납 심사 중", key: "return-review" };
     if (extensionRequests.some((request) => request.rentalId === rental.id && request.status === "pending")) return { label: "연장 심사 중", key: "extension-review" };
