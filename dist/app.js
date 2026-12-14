@@ -1484,7 +1484,14 @@ async function refreshOperatorApplications(profile) {
 async function refreshStudentRentalApplications(profile) {
   const adapter = window.BorrowbomSupabase;
   if (!profile || !adapter?.isReady()) return false;
-  const result = await adapter.listStudentRentalRequests(profile);
+  const requestIds = [...new Set(state.applications
+    .filter((entry) => entry.remoteRequestId
+      && String(entry.requesterName || "").trim().toLowerCase() === String(profile.name || "").trim().toLowerCase()
+      && String(entry.requesterEmail || "").trim().toLowerCase() === String(profile.email || "").trim().toLowerCase()
+      && String(entry.studentNumber || "").trim().toUpperCase() === String(profile.studentNumber || "").trim().toUpperCase())
+    .map((entry) => entry.remoteRequestId))];
+  if (!requestIds.length) return false;
+  const result = await adapter.listStudentRentalRequests(profile, requestIds);
   if (result.error || !Array.isArray(result.data) || !result.data.length) return false;
   const newlyApproved = new Set();
   result.data.forEach((request) => {
@@ -1503,10 +1510,10 @@ async function refreshStudentRentalApplications(profile) {
         category: linkedItem?.category || "",
         symbol: linkedItem ? symbolForCategory(linkedItem.category) : "",
         color: linkedItem?.color || "#e8f1ec",
-        requesterName: request.requester_name,
-        requesterPhone: request.requester_phone,
-        requesterEmail: request.requester_email,
-        studentNumber: request.student_number,
+        requesterName: profile.name,
+        requesterPhone: profile.phone || "",
+        requesterEmail: profile.email,
+        studentNumber: profile.studentNumber,
         purpose: request.purpose,
         startDate: request.start_date,
         endDate: request.end_date,
@@ -2012,7 +2019,12 @@ async function openReturnWorkspace(profile, preselectedIds = []) {
   const adapter = window.BorrowbomSupabase;
   if (adapter && adapter.isReady()) {
     try {
-      const result = await adapter.listStudentRentalRequests(profile);
+      const requestIds = [...new Set(state.applications
+        .filter((entry) => entry.remoteRequestId
+          && String(entry.requesterEmail || "").trim().toLowerCase() === String(profile.email || "").trim().toLowerCase()
+          && String(entry.studentNumber || "").trim().toUpperCase() === String(profile.studentNumber || "").trim().toUpperCase())
+        .map((entry) => entry.remoteRequestId))];
+      const result = requestIds.length ? await adapter.listStudentRentalRequests(profile, requestIds) : { data: [], error: null };
       if (!result.error && Array.isArray(result.data)) {
         history = result.data.filter((request) => request.request_type === "대여").flatMap((request) => (request.rental_request_items || [])
           .filter((item) => !item.returned_at && !item.return_requested_at && (item.checked_out_at || ["renting", "return_hold"].includes(normalizeRentalStatus(request.status))))
@@ -2214,6 +2226,7 @@ function validateStudentFields(form, showMessage) {
 
 async function submitApplication(event) {
   event.preventDefault();
+  if (event.currentTarget.dataset.saving === "true") return;
   const purpose = event.currentTarget.elements.purpose.value.trim();
   const error = event.currentTarget.querySelector("#purposeError");
   if (!purpose.length) {
@@ -2245,10 +2258,9 @@ async function submitApplication(event) {
     openRentalConfirmation();
     return;
   }
-  delete event.currentTarget.dataset.confirmed;
   const submitButton = event.currentTarget.querySelector(".submit-application");
   submitButton.disabled = true;
-  submitButton.textContent = "신청 저장 중…";
+  submitButton.textContent = "신청 중…";
   const requestItems = state.cart.map((entry) => ({
     ...entry,
     item: equipment.find((equipmentItem) => equipmentItem.id === entry.equipmentId)
@@ -2257,11 +2269,12 @@ async function submitApplication(event) {
   const confirmError = elements.rentalConfirmDialog?.querySelector("#confirmRentalError");
   const confirmButton = document.querySelector("#confirmRentalButton");
   const showSaveError = (message) => {
+    event.currentTarget.dataset.saving = "false";
     submitButton.disabled = false;
     submitButton.textContent = "대여 신청 완료하기";
     error.textContent = message;
     if (confirmError && elements.rentalConfirmDialog.open) confirmError.textContent = message;
-    if (confirmButton) { confirmButton.disabled = false; confirmButton.textContent = "확인하고 신청하기"; }
+    if (confirmButton) { confirmButton.disabled = false; confirmButton.removeAttribute("aria-busy"); confirmButton.textContent = "확인하고 신청하기"; }
   };
   if (!requestItems.length) {
     showSaveError("대여 바구니에 신청할 장비가 없습니다. 장비를 다시 담아주세요.");
@@ -2273,9 +2286,14 @@ async function submitApplication(event) {
   }
   const startDate = requestItems.map((entry) => entry.startDate).sort()[0];
   const endDate = requestItems.map((entry) => entry.endDate).sort().slice(-1)[0];
+  const requestId = event.currentTarget.dataset.requestId || (crypto.randomUUID ? crypto.randomUUID() : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (char) => { const random = Math.random() * 16 | 0; return (char === "x" ? random : random & 3 | 8).toString(16); }));
+  event.currentTarget.dataset.requestId = requestId;
+  event.currentTarget.dataset.saving = "true";
+  const submitStartedAt = Date.now();
   let remoteRequestId = null;
   try {
     const remoteResult = await adapter.createRentalRequest({
+      requestId,
       purpose,
       requesterName: studentDetails.name,
       requesterPhone: studentDetails.phone,
@@ -2288,7 +2306,7 @@ async function submitApplication(event) {
     if (remoteResult.error) {
       const code = remoteResult.error.code || "";
       console.error("Supabase rental request save failed", { code, message: remoteResult.error.message });
-      showSaveError(code === "23P01" ? "선택한 장비가 해당 기간에 이미 예약되어 있어요. 대여 날짜를 바꾸거나 바구니에서 장비를 다시 선택해주세요." : code === "42501" ? "Supabase 권한 정책이 신청 저장을 막았어요. 관리자에게 알려주세요." : "Supabase에 신청을 저장하지 못했어요. 신청 내용은 유지되니 다시 시도해주세요.");
+      showSaveError(code === "TIMEOUT" ? "응답이 늦어 신청 여부를 확인하지 못했어요. 입력 내용은 유지되며, 다시 시도하면 같은 신청 번호로 확인합니다." : code === "23P01" ? "선택한 장비가 해당 기간에 이미 예약되어 있어요. 대여 날짜를 바꾸거나 바구니에서 장비를 다시 선택해주세요." : code === "42501" ? "신청 저장 권한을 확인할 수 없습니다. 입력 내용은 유지되니 잠시 후 다시 시도해주세요." : "신청을 저장하지 못했어요. 입력 내용은 유지되니 다시 시도해주세요.");
       return;
     }
     remoteRequestId = remoteResult.data && remoteResult.data.id;
@@ -2310,11 +2328,16 @@ async function submitApplication(event) {
     };
   });
   state.applications = [...newApplications, ...state.applications];
+  event.currentTarget.dataset.saving = "false";
+  delete event.currentTarget.dataset.requestId;
+  delete event.currentTarget.dataset.confirmed;
+  pendingApplicationForm = null;
   state.cart = [];
   writeStorage(storageKeys.applications, state.applications);
   writeStorage(storageKeys.cart, state.cart);
   updateBasketCount();
   renderRentals();
+  console.info("[rental-submit] ui-updated", { elapsedMs: Date.now() - submitStartedAt });
   closeDialog(elements.rentalConfirmDialog);
   closeDialog(elements.basketDialog);
   document.querySelector("#my-rentals").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2630,7 +2653,7 @@ function startStudentRentalRefresh(profile) {
     finally { syncing = false; }
   };
   void sync();
-  studentRentalSyncTimer = window.setInterval(sync, 5000);
+  studentRentalSyncTimer = window.setInterval(sync, 2000);
 }
 
 function openNavigationModal(name) {
@@ -2706,6 +2729,11 @@ function openRentalConfirmation() {
 
 function returnToBasketFromConfirmation() {
   if (elements.rentalConfirmDialog.open) elements.rentalConfirmDialog.close();
+  if (pendingApplicationForm) delete pendingApplicationForm.dataset.confirmed;
+  const confirmButton = document.querySelector("#confirmRentalButton");
+  if (confirmButton) { confirmButton.disabled = false; confirmButton.removeAttribute("aria-busy"); confirmButton.textContent = "확인하고 신청하기"; }
+  const confirmError = elements.rentalConfirmDialog?.querySelector("#confirmRentalError");
+  if (confirmError) confirmError.textContent = "";
   if (!elements.basketDialog.open) elements.basketDialog.showModal();
   syncModalScroll();
 }
@@ -2840,27 +2868,28 @@ document.querySelector("#authModeToggle")?.addEventListener("click", () => {
 document.querySelectorAll("#rentalConfirmDialog .close-confirm").forEach((button) => {
   button.addEventListener("click", (event) => {
     event.preventDefault();
-    pendingApplicationForm = null;
     returnToBasketFromConfirmation();
   });
 });
 document.querySelector("#confirmRentalButton")?.addEventListener("click", async (event) => {
   event.preventDefault();
   const confirmButton = event.currentTarget;
+  if (confirmButton.disabled) return;
   const form = pendingApplicationForm;
   if (!form) {
     returnToBasketFromConfirmation();
     showToast("신청 정보를 다시 확인해주세요.", { centered: true });
     return;
   }
-  pendingApplicationForm = null;
   form.dataset.confirmed = "true";
   confirmButton.disabled = true;
-  confirmButton.textContent = "Supabase에 저장 중…";
+  confirmButton.setAttribute("aria-busy", "true");
+  confirmButton.textContent = "신청 중…";
   await submitApplication({ preventDefault() {}, currentTarget: form });
   if (elements.rentalConfirmDialog.open && confirmButton.isConnected) {
     confirmButton.disabled = false;
-    if (confirmButton.textContent === "Supabase에 저장 중…") confirmButton.textContent = "확인하고 신청하기";
+    confirmButton.removeAttribute("aria-busy");
+    if (confirmButton.textContent === "신청 중…") confirmButton.textContent = "확인하고 신청하기";
   }
 });
 elements.rentalConfirmDialog?.addEventListener("cancel", (event) => { event.preventDefault(); returnToBasketFromConfirmation(); });

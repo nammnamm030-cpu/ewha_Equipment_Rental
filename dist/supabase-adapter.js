@@ -49,11 +49,14 @@
     },
     async createRentalRequest(payload) {
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
-      var sessionResult = await this.client.auth.getSession();
+      var startedAt = Date.now();
+      var sessionResult = await rpcWithTimeout(this.client.auth.getSession(), 2500);
       var userId = sessionResult && sessionResult.data && sessionResult.data.session ? sessionResult.data.session.user.id : null;
-      var requestId = global.crypto && typeof global.crypto.randomUUID === "function" ? global.crypto.randomUUID() : createFallbackUuid();
+      console.info("[rental-submit] session-ready", { elapsedMs: Date.now() - startedAt });
+      var requestId = payload.requestId || (global.crypto && typeof global.crypto.randomUUID === "function" ? global.crypto.randomUUID() : createFallbackUuid());
+      var requestStartedAt = Date.now();
       if (payload.requestType === "반납" && payload.sourceRequestId) {
-        var returnResult = await this.client.rpc("create_rental_return_request", {
+        var returnResult = await rpcWithTimeout(this.client.rpc("create_rental_return_request", {
           p_request_id: requestId,
           p_source_request_id: payload.sourceRequestId,
           p_requester_id: userId,
@@ -65,10 +68,11 @@
           p_start_date: payload.startDate,
           p_end_date: payload.endDate,
           p_items: payload.items.map(function (item) { return { equipmentId: item.equipmentId, assetNo: item.assetNo, name: item.name }; })
-        });
+        }), 8000);
+        console.info("[rental-submit] return-rpc-finished", { elapsedMs: Date.now() - requestStartedAt, ok: !returnResult.error });
         return returnResult.error ? { data: null, error: returnResult.error } : { data: { id: requestId }, error: null };
       }
-      var requestResult = await this.client.rpc("create_rental_request", {
+      var requestResult = await rpcWithTimeout(this.client.rpc("create_rental_request", {
         p_request_id: requestId,
         p_requester_id: userId,
         p_requester_name: payload.requesterName,
@@ -83,18 +87,35 @@
         p_items: payload.items.map(function (item) {
           return { equipmentId: item.equipmentId, assetNo: item.assetNo, name: item.name };
         })
-      });
-      if (requestResult.error) return { data: null, error: requestResult.error };
+      }), 8000);
+      console.info("[rental-submit] rental-rpc-finished", { elapsedMs: Date.now() - requestStartedAt, ok: !requestResult.error, code: requestResult.error && requestResult.error.code });
+      if (requestResult.error) {
+        // The connection can time out after Postgres has committed. Recheck by
+        // this attempt's stable UUID before showing a failure or allowing retry.
+        var retryableAmbiguous = requestResult.error.code === "TIMEOUT" || requestResult.error.code === "23P01" || requestResult.error.code === "23505";
+        if (retryableAmbiguous) {
+          var existing = await this.listStudentRentalRequests({ name: payload.requesterName, email: payload.requesterEmail, studentNumber: payload.studentNumber }, [requestId]);
+          if (!existing.error && Array.isArray(existing.data) && existing.data.some(function (row) { return String(row.id) === String(requestId); })) {
+            return { data: { id: requestId }, error: null };
+          }
+        }
+        return { data: null, error: requestResult.error };
+      }
       return { data: { id: requestId }, error: null };
     },
     async listMyRentalRequests() {
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
       return this.client.from("rental_requests").select("id,source_request_id,requester_name,requester_email,requester_phone,student_number,request_type,return_components_confirmed,purpose,start_date,end_date,status,note,created_at,rental_request_items(request_id,equipment_id,asset_no_snapshot,equipment_name_snapshot,checked_out_at,checked_out_by,return_requested_at,returned_at,returned_by,processing_note)").order("created_at", { ascending: false });
     },
-    async listStudentRentalRequests(profile) {
+    async listStudentRentalRequests(profile, requestIds) {
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
-      var query = this.client.from("rental_requests").select("id,requester_name,requester_email,requester_phone,student_number,request_type,return_components_confirmed,purpose,start_date,end_date,status,note,created_at,rental_request_items(request_id,equipment_id,asset_no_snapshot,equipment_name_snapshot,checked_out_at,checked_out_by,return_requested_at,returned_at,returned_by,processing_note)").eq("request_type", "대여").eq("requester_name", String(profile.name || "").trim()).eq("requester_email", String(profile.email || "").trim().toLowerCase()).eq("student_number", String(profile.studentNumber || "").trim().toUpperCase());
-      return query.order("created_at", { ascending: false });
+      if (!profile || !Array.isArray(requestIds) || !requestIds.length) return { data: [], error: null };
+      return rpcWithTimeout(this.client.rpc("list_student_rental_requests", {
+        p_request_ids: [...new Set(requestIds)].slice(0, 100),
+        p_requester_name: String(profile.name || "").trim(),
+        p_requester_email: String(profile.email || "").trim().toLowerCase(),
+        p_student_number: String(profile.studentNumber || "").trim().toUpperCase()
+      }), 5000);
     },
     async updateRentalRequestStatus(requestId, status) {
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
@@ -151,6 +172,27 @@
       return this.client.from("admin_activity_log").select("id,actor_email,action,subject,reason,equipment_id,request_id,created_at").order("created_at", { ascending: false }).limit(500);
     }
   };
+
+  async function rpcWithTimeout(query, timeoutMs) {
+    var controller = typeof AbortController === "function" ? new AbortController() : null;
+    var timeoutId;
+    var request = controller && query && typeof query.abortSignal === "function" ? query.abortSignal(controller.signal) : query;
+    var timeout = new Promise(function (_, reject) {
+      timeoutId = global.setTimeout(function () {
+        if (controller) controller.abort();
+        var error = new Error("Supabase request timed out");
+        error.code = "TIMEOUT";
+        reject(error);
+      }, timeoutMs);
+    });
+    try {
+      return await Promise.race([request, timeout]);
+    } catch (error) {
+      return { data: null, error: error };
+    } finally {
+      global.clearTimeout(timeoutId);
+    }
+  }
 
   function isUsableConfig(config) {
     return typeof config.url === "string" && config.url.startsWith("https://") && !config.url.includes("YOUR_PROJECT_REF") && typeof config.anonKey === "string" && config.anonKey.length > 20 && !config.anonKey.includes("YOUR_");
