@@ -55,14 +55,14 @@
         <div class="trust-bar" aria-label="서비스 현황">
           <div><strong id="totalEquipment">48</strong><span>장비 모델</span></div>
           <div><strong>대여 장소</strong><span>서양화과 사무실 302호 / 기자재실 309호</span></div>
-          <div><strong>09–17시</strong><span>평일 수령 가능 · 공휴일 불가</span></div>
+          <div><strong>평일 09–17시</strong><span>수령·반납 가능 · 점심 12–13시 · 공휴일 불가</span></div>
         </div>
       </section>
 
       <section class="equipment-section" id="equipment" aria-labelledby="equipmentTitle">
         <div class="section-heading">
           <div>
-            <h2 id="equipmentTitle">장비 목록</h2>
+            <h2 id="equipmentTitle" tabindex="-1">장비 목록</h2>
           </div>
           <p class="result-summary" id="resultSummary" aria-live="polite"></p>
         </div>
@@ -110,9 +110,7 @@
       <section class="rentals-section" id="my-rentals" aria-labelledby="rentalsTitle">
         <div class="section-heading rentals-heading">
           <div>
-            <p class="section-kicker">신청 내역</p>
             <h2 id="rentalsTitle">나의 대여</h2>
-            <p>신청한 장비와 진행 상태를 한눈에 확인하세요.</p>
           </div>
           <a class="secondary-button" href="#equipment">새 장비 빌리기</a>
         </div>
@@ -158,7 +156,7 @@
       <div class="nav-content-body" id="guideDialogBody"></div>
     </dialog>
     <dialog class="nav-content-dialog rentals-modal" id="rentalsDialog" aria-labelledby="rentalsDialogTitle">
-      <div class="dialog-header"><div><p class="section-kicker">신청 내역</p><h2 id="rentalsDialogTitle">나의 대여</h2></div><button class="icon-button" type="button" data-close-nav aria-label="나의 대여 창 닫기">×</button></div>
+      <div class="dialog-header"><div><h2 id="rentalsDialogTitle">나의 대여</h2></div><button class="icon-button" type="button" data-close-nav aria-label="나의 대여 창 닫기">×</button></div>
       <div class="nav-content-body" id="rentalsDialogBody"></div>
     </dialog>
 
