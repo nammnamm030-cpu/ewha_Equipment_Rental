@@ -1200,14 +1200,15 @@ async function renderAdminQrInspection(item, profile) {
     && (rental.requestType || "대여") === "대여"
     && !rental.returnedAt
     && ((rental.checkedOutAt && ["renting", "대여 중", "return_hold", "반납 대기"].includes(rental.status))
-      || (!rental.checkedOutAt && ["approved", "승인", "수령 대기", "일부 수령"].includes(rental.status))));
+      || (!rental.checkedOutAt && ["approved", "승인", "수령 대기", "일부 수령"].includes(rental.status))
+      || (!rental.checkedOutAt && ["renting", "대여 중", "return_hold", "반납 대기"].includes(rental.status) && asset?.status === "대여 중")));
   const matches = qrAdminOperation
-    ? relevant.filter((rental) => rental.remoteRequestId === qrAdminOperation.requestId && (qrAdminOperation.kind === "return" ? Boolean(rental.checkedOutAt) : !rental.checkedOutAt))
+    ? relevant.filter((rental) => rental.remoteRequestId === qrAdminOperation.requestId && (qrAdminOperation.kind === "return" ? Boolean(rental.checkedOutAt) || asset?.status === "대여 중" : !rental.checkedOutAt))
     : relevant;
   const stateText = asset?.status || item.status || (item.stock > 0 ? "대여 가능" : "대여 중");
   const matchRows = matches.map((rental, index) => {
-    const kind = rental.checkedOutAt ? "return" : "checkout";
-    const label = kind === "return" ? "반납 완료 처리" : "수령 확인";
+    const kind = qrAdminOperation?.kind || (rental.checkedOutAt ? "return" : "checkout");
+    const label = kind === "return" ? "반납 확인" : "수령 확인";
     const state = kind === "return" ? (rental.returnRequestedAt ? "반납 대기" : "대여 중") : "수령 대기";
     return `<article class="qr-admin-rental"><div><strong>${escapeHtml(rental.requesterName || "-")}</strong><small>${escapeHtml(rental.studentNumber || "-")} · ${escapeHtml(rental.requesterEmail || "-")}</small><small>${escapeHtml(rental.startDate || "-")} ~ ${escapeHtml(rental.endDate || "-")} · ${state}</small></div><button class="primary-button" type="button" data-admin-qr-process="${index}" data-kind="${kind}" data-request="${escapeHtml(rental.remoteRequestId || "")}">${label}</button></article>`;
   }).join("");
