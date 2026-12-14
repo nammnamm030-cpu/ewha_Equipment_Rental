@@ -24,7 +24,7 @@
     },
     async listEquipment() {
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
-      var result = await this.client.from("equipment").select("id,equipment_type,spec,model_name,asset_no,status,storage_location,components,description,created_at,updated_at").order("asset_no");
+      var result = await this.client.from("equipment").select("id,equipment_type,spec,model_name,asset_no,status,storage_location,components,description,image_url,damage_history,status_reason,archived_at,disposed_at,created_at,updated_at").order("asset_no");
       return result;
     },
     async listRentalAvailability(fromDate) {
@@ -97,9 +97,34 @@
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
       return this.client.from("rental_requests").update({ status: status }).eq("id", requestId).select("id,status").single();
     },
-    async updateEquipmentStatus(equipmentId, status) {
+    async updateEquipmentStatus(equipmentId, status, reason) {
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
-      return this.client.from("equipment").update({ status: status }).eq("id", equipmentId).select("id,status").single();
+      var payload = { status: status, status_reason: reason || "" };
+      payload.archived_at = status === "보관" ? new Date().toISOString() : null;
+      payload.disposed_at = status === "폐기" ? new Date().toISOString() : null;
+      return this.client.from("equipment").update(payload).eq("id", equipmentId).select("id,status,status_reason,archived_at,disposed_at").single();
+    },
+    async updateEquipmentDetails(equipmentId, fields) {
+      if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
+      return this.client.from("equipment").update({ model_name: fields.modelName, spec: fields.spec, description: fields.description, components: fields.components, image_url: fields.imageUrl, damage_history: fields.damageHistory, status_reason: fields.statusReason || "" }).eq("id", equipmentId).select("id,model_name,spec,description,components,image_url,damage_history,status_reason").single();
+    },
+    async createEquipment(payload) {
+      if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
+      return this.client.from("equipment").insert({ equipment_type: payload.category, model_name: payload.modelName, spec: payload.spec, asset_no: payload.assetNo, status: payload.status || "대출 가능", storage_location: payload.location, components: payload.components || [], description: payload.description || "", image_url: payload.imageUrl || null }).select("id,equipment_type,model_name,spec,asset_no,status,storage_location,components,description,image_url,damage_history,status_reason,archived_at,disposed_at").single();
+    },
+    async createAdminActivity(payload) {
+      if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
+      var sessionResult = await this.client.auth.getSession();
+      var user = sessionResult && sessionResult.data && sessionResult.data.session ? sessionResult.data.session.user : null;
+      if (!user || !user.app_metadata || user.app_metadata.role !== "admin") return { data: null, error: new Error("관리자 Auth 역할이 확인되지 않았습니다.") };
+      return this.client.from("admin_activity_log").insert({ actor_email: user.email || payload.actorEmail, action: payload.action, subject: payload.subject, reason: payload.reason || "", equipment_id: payload.equipmentId || null, request_id: payload.requestId || null });
+    },
+    async listAdminActivity() {
+      if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
+      var sessionResult = await this.client.auth.getSession();
+      var user = sessionResult && sessionResult.data && sessionResult.data.session ? sessionResult.data.session.user : null;
+      if (!user || !user.app_metadata || user.app_metadata.role !== "admin") return { data: null, error: new Error("관리자 Auth 역할이 확인되지 않았습니다.") };
+      return this.client.from("admin_activity_log").select("id,actor_email,action,subject,reason,equipment_id,request_id,created_at").order("created_at", { ascending: false }).limit(500);
     }
   };
 
