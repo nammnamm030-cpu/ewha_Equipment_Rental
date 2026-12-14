@@ -528,7 +528,7 @@ async function openDetail(id) {
   const min = toLocalIso(today);
   const max = toLocalIso(addDays(today, 365));
   const cartSchedule = state.cart.find((entry) => modelItemIds.has(entry.equipmentId));
-  let selectedStart = cartSchedule?.startDate || min;
+  let selectedStart = cartSchedule?.startDate || state.preferredDate || min;
   if (!cartSchedule) {
     while (selectedStart <= max && (countModelAvailability(modelItems, selectedStart) === 0 || holidayName(selectedStart))) selectedStart = toLocalIso(addDays(new Date(`${selectedStart}T00:00:00`), 1));
     if (selectedStart > max) selectedStart = min;
