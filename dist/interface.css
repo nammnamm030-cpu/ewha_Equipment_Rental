@@ -361,13 +361,14 @@
   }
   @media (max-width: 850px) {
     .header-inner, .hero-inner, .equipment-section, .rentals-section, .footer-inner, .copyright, .guide-section, .trust-bar { width: calc(100% - 40px); }
-    .header-inner { grid-template-columns: minmax(0,1fr) auto; gap: 8px 12px; padding: 10px 0 0; }
+    .header-inner { grid-template-columns: minmax(0,1fr) auto auto; gap: 8px 12px; padding: 10px 0 0; }
     .brand-copy { max-width: 330px; }.brand-logo { width: 36px; height: 36px; flex-basis: 36px; }
-    .desktop-nav { display: flex; grid-column: 1 / -1; grid-row: 3 !important; justify-content: space-between; gap: 16px; padding: 12px 0; width: 100%; }
-    .desktop-nav a, .desktop-nav button, .nav-request { font-size: 14px; }.basket-button { grid-column: 2; grid-row: 1 !important; }
-    .header-profile { grid-column: 1; grid-row: 2; justify-self: end; margin: 0; }.header-inner:has(.header-profile:not([hidden])) .brand { grid-row: 1; }
-    .header-inner:has(.header-profile:not([hidden])) .desktop-nav { padding-top: 0; }
-    .hero-inner { padding: 40px 0; }.hero-copy { width: 100%; }.hero-watermark { right: -30px; width: 50%; opacity: .5; }
+    .desktop-nav { display: flex; grid-column: 1 / -1; grid-row: 2 !important; justify-content: space-between; gap: 16px; padding: 8px 0; width: 100%; }
+    .desktop-nav a, .desktop-nav button, .nav-request { font-size: 14px; }.basket-button { grid-column: 3; grid-row: 1 !important; }
+    .header-profile { grid-column: 2; grid-row: 1; justify-self: end; margin: 0; white-space: nowrap; }.header-inner:has(.header-profile:not([hidden])) .brand { grid-row: 1; }
+    .header-inner:has(.header-profile:not([hidden])) .header-profile { grid-column: 2; grid-row: 1; align-self: center; justify-self: end; margin: 0; }
+    .header-inner:has(.header-profile:not([hidden])) .basket-button { grid-column: 3; grid-row: 1; }
+    .hero-inner { padding: 20px 0 16px; }.hero-copy { width: 100%; }.hero-watermark { display: none; }
     .hero-actions .primary-action, .hero-actions .hero-return { font-size: 16px; min-height: 54px; padding: 0 22px; }
     .hero h1 { font-size: 40px; }.hero-description { font-size: 15px; }
     .equipment-picker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
