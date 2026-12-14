@@ -1178,21 +1178,33 @@ function renderOperatorDashboard(profile) {
   const isOverdue = (application) => (application.requestType || "대여") === "대여" && application.endDate && application.endDate < today && !["returned", "rejected", "반납 완료", "거절"].includes(application.status);
   const formatRequestTime = (application) => { const date = new Date(application.createdAt); return Number.isNaN(date.getTime()) ? "-" : date.toLocaleString("ko-KR", { dateStyle: "short", timeStyle: "short" }); };
   const pendingApplications = applications.filter((application) => (application.requestType || "대여") === "대여" && !["approved", "rejected", "returned", "반납 완료", "거절"].includes(application.status));
-  const approvalCards = pendingApplications.length ? pendingApplications.map((application) => `<article class="approval-card"><div><strong>${escapeHtml(application.name || "-")}</strong><span>${escapeHtml(application.requesterName || "-")} · ${escapeHtml(application.studentNumber || "-")}</span><small>${escapeHtml(application.requesterEmail || "-")} · ${escapeHtml(application.startDate || "-")} ~ ${escapeHtml(application.endDate || "-")}</small></div><div class="approval-actions"><button class="primary-button" type="button" data-approve-id="${escapeHtml(application.id)}">승인</button><button class="secondary-button" type="button" data-reject-id="${escapeHtml(application.id)}">거절</button></div></article>`).join("") : `<p class="approval-empty">현재 승인 대기 중인 대여 신청이 없습니다.</p>`;
+  const groupRequests = (rows, type) => {
+    const groups = new Map();
+    rows.forEach((row) => {
+      const identity = row.remoteRequestId ? `remote:${row.remoteRequestId}` : `${row.requesterEmail || row.studentNumber || row.requesterName || "unknown"}:${row.createdAt || ""}:${row.startDate || ""}:${row.endDate || ""}:${type}`;
+      if (!groups.has(identity)) groups.set(identity, []);
+      groups.get(identity).push(row);
+    });
+    return [...groups.entries()].map(([key, items]) => ({ key, items }));
+  };
+  const approvalGroups = groupRequests(pendingApplications, "대여");
+  const approvalCards = approvalGroups.length ? approvalGroups.map(({ key, items }) => `<article class="approval-person-group"><header class="approval-person-heading"><div><strong>${escapeHtml(items[0].requesterName || "-")}님의 대여 신청</strong><span>${escapeHtml(items[0].studentNumber || "-")} · ${escapeHtml(items[0].requesterEmail || "-")}</span><small>${escapeHtml(items[0].startDate || "-")} ~ ${escapeHtml(items[0].endDate || "-")} · 장비 ${items.length}개</small></div><div class="approval-actions"><button class="secondary-button" type="button" data-approve-selected="${escapeHtml(key)}">선택 승인</button><button class="primary-button" type="button" data-approve-group="${escapeHtml(key)}">이 신청 전체 승인</button></div></header><div class="approval-group-items">${items.map((application) => `<article class="approval-card approval-equipment-row"><label class="approval-equipment-select"><input type="checkbox" data-approval-item="${escapeHtml(key)}" value="${escapeHtml(application.id)}" checked /><span><strong>${escapeHtml(application.name || "-")}</strong><small>${escapeHtml(application.assetNo || "식별번호 미등록")}</small></span></label><div class="approval-actions"><button class="secondary-button" type="button" data-approve-id="${escapeHtml(application.id)}">승인</button><button class="secondary-button" type="button" data-reject-id="${escapeHtml(application.id)}">거절</button></div></article>`).join("")}</div></article>`).join("") : `<p class="approval-empty">현재 승인 대기 중인 대여 신청이 없습니다.</p>`;
   const extensionRequests = readStorage(storageKeys.extensions, []);
   const pendingExtensions = extensionRequests.filter((request) => request.status === "pending");
-  const extensionCards = pendingExtensions.length ? pendingExtensions.map((request) => `<article class="approval-card"><div><strong>${escapeHtml(request.equipmentName || "-")}</strong><span>${escapeHtml(request.requesterName || "-")} · ${escapeHtml(request.assetNo || "")}</span><small>${escapeHtml(request.currentEndDate)} → ${escapeHtml(request.requestedEndDate)} · ${escapeHtml(request.reason || "")}</small></div><div class="approval-actions"><button class="primary-button" type="button" data-extension-approve="${escapeHtml(request.id)}">승인</button><button class="secondary-button" type="button" data-extension-reject="${escapeHtml(request.id)}">거절</button></div></article>`).join("") : `<p class="approval-empty">현재 연장 신청이 없습니다.</p>`;
+  const extensionGroups = groupRequests(pendingExtensions, "연장");
+  const extensionCards = extensionGroups.length ? extensionGroups.map(({ key, items }) => `<article class="approval-person-group"><header class="approval-person-heading"><div><strong>${escapeHtml(items[0].requesterName || "-")}님의 연장 신청</strong><span>${escapeHtml(items[0].studentNumber || "-")} · ${escapeHtml(items[0].requesterEmail || "-")}</span><small>요청 장비 ${items.length}개</small></div><button class="primary-button" type="button" data-extension-approve-group="${escapeHtml(key)}">이 신청 전체 승인</button></header><div class="approval-group-items">${items.map((request) => `<article class="approval-card approval-equipment-row"><label class="approval-equipment-select"><input type="checkbox" data-extension-item="${escapeHtml(key)}" value="${escapeHtml(request.id)}" checked /><span><strong>${escapeHtml(request.equipmentName || "-")}</strong><small>${escapeHtml(request.assetNo || "")} · ${escapeHtml(request.currentEndDate)} → ${escapeHtml(request.requestedEndDate)} · ${escapeHtml(request.reason || "사유 없음")}</small></span></label><div class="approval-actions"><button class="secondary-button" type="button" data-extension-approve="${escapeHtml(request.id)}">승인</button><button class="secondary-button" type="button" data-extension-reject="${escapeHtml(request.id)}">거절</button></div></article>`).join("")}</div></article>`).join("") : `<p class="approval-empty">현재 연장 신청이 없습니다.</p>`;
   const inventoryCategories = ["전체", ...new Set(equipment.map((item) => item.category).filter(Boolean))];
   const inventoryRows = equipment.map((item) => `<label class="inventory-status-row" data-inventory-category="${escapeHtml(item.category || "기타")}"><span><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.assetNo || "식별번호 미등록")}</small></span><select data-equipment-status="${escapeHtml(item.id)}"><option value="대출 가능" ${(item.status || (item.stock > 0 ? "대출 가능" : "대출 중")) === "대출 가능" ? "selected" : ""}>대출 가능</option><option value="대출 중" ${(item.status || "") === "대출 중" ? "selected" : ""}>대출 중</option><option value="대출 불가" ${(item.status || "") === "대출 불가" ? "selected" : ""}>대출 불가</option></select></label>`).join("");
   const borrowerRows = applications.length ? applications.map((application) => `<tr class="${isOverdue(application) ? "overdue" : ""}"><td>${escapeHtml(application.requesterName || "-")}</td><td>${escapeHtml(application.requesterEmail || "-")}</td><td>${escapeHtml(application.studentNumber || "-")}</td><td>${escapeHtml(application.name || "-")}</td><td>${escapeHtml(application.startDate || "-")} ~ ${escapeHtml(application.endDate || "-")}</td><td>${escapeHtml(formatRequestTime(application))}</td><td>${isOverdue(application) ? "연체" : escapeHtml(statusLabels[application.status] || application.status || "신청")}</td></tr>`).join("") : `<tr><td colspan="7">현재 대여 신청이 없습니다.</td></tr>`;
   const pendingReturnApplications = applications.filter((application) => (application.requestType || "대여") === "반납" && ["applied", "신청", "보류", "return_hold"].includes(application.status));
-  const returnApprovalCards = pendingReturnApplications.length ? pendingReturnApplications.map((application) => `<article class="approval-card return-approval-card" data-return-card="${escapeHtml(application.id)}"><div><strong>${escapeHtml(application.requesterName || "-")} · ${escapeHtml(application.name || "-")}</strong><span>${escapeHtml(application.assetNo || "")} · 반납 신청</span><div class="return-admin-components">${(application.returnComponents || []).length ? application.returnComponents.map((component) => `<label><input type="checkbox" data-return-component /> ${escapeHtml(component)}</label>`).join("") : "<span>구성품 없음</span>"}</div><textarea class="return-review-reason" placeholder="보류/거절 사유 (선택)"></textarea></div><div class="approval-actions"><button class="primary-button" type="button" data-return-approve="${escapeHtml(application.id)}">승인</button><button class="secondary-button" type="button" data-return-hold="${escapeHtml(application.id)}">보류</button><button class="secondary-button" type="button" data-return-reject="${escapeHtml(application.id)}">거절</button></div></article>`).join("") : `<p class="approval-empty">현재 반납 신청이 없습니다.</p>`;
-  const returnPanel = `<section class="operator-panel"><div class="operator-panel-heading"><div><p class="section-kicker">RETURN REQUESTS</p><h3>반납 신청 승인</h3><p>학생이 제출한 반납 신청의 구성품을 확인한 뒤 승인·보류·거절할 수 있습니다.</p></div></div><div class="approval-list">${returnApprovalCards}</div></section>`;
+  const returnGroups = groupRequests(pendingReturnApplications, "반납");
+  const returnApprovalCards = returnGroups.length ? returnGroups.map(({ key, items }) => `<article class="approval-person-group return-person-group" data-return-group="${escapeHtml(key)}"><header class="approval-person-heading"><div><strong>${escapeHtml(items[0].requesterName || "-")}님의 반납 신청</strong><span>${escapeHtml(items[0].studentNumber || "-")} · ${escapeHtml(items[0].requesterEmail || "-")}</span><small>반납 장비 ${items.length}개</small></div><div class="approval-actions"><button class="secondary-button" type="button" data-return-approve-selected="${escapeHtml(key)}">선택 장비 승인</button><button class="primary-button" type="button" data-return-approve-group="${escapeHtml(key)}">이 신청 전체 승인</button></div></header><div class="approval-group-items">${items.map((application) => `<article class="approval-card return-approval-card approval-equipment-row" data-return-card="${escapeHtml(application.id)}"><label class="approval-equipment-select"><input type="checkbox" data-return-item="${escapeHtml(key)}" value="${escapeHtml(application.id)}" checked /><span><strong>${escapeHtml(application.name || "-")}</strong><small>${escapeHtml(application.assetNo || "")} · 반납 신청</small></span></label><div class="return-admin-components">${(application.returnComponents || []).length ? application.returnComponents.map((component) => `<label><input type="checkbox" data-return-component /> ${escapeHtml(component)}</label>`).join("") : "<span>구성품 없음</span>"}</div><textarea class="return-review-reason" placeholder="보류/거절 사유 (선택)"></textarea><div class="approval-actions"><button class="secondary-button" type="button" data-return-approve="${escapeHtml(application.id)}">승인</button><button class="secondary-button" type="button" data-return-hold="${escapeHtml(application.id)}">보류</button><button class="secondary-button" type="button" data-return-reject="${escapeHtml(application.id)}">거절</button></div></article>`).join("")}</div></article>`).join("") : `<p class="approval-empty">현재 반납 신청이 없습니다.</p>`;
+  const returnPanel = `<section class="operator-panel"><div class="operator-panel-heading"><div><p class="section-kicker">RETURN REQUESTS</p><h3>반납 신청 승인</h3><p>같은 학생의 반납 장비를 한 묶음으로 확인합니다. 전체 승인은 모든 장비의 구성품 확인 후 가능합니다.</p></div><button class="primary-button operator-return-approve-all" type="button" ${pendingReturnApplications.length ? "" : "disabled"}>전체 승인</button></div><div class="approval-list">${returnApprovalCards}</div></section>`;
   const wishRows = state.operatorWishes?.length ? state.operatorWishes.map((wish) => `<article class="operator-wish-row"><div><strong>${escapeHtml(wish.equipment_name || "희망 장비")}</strong><span>${escapeHtml(wish.category || "기타")}</span></div><time datetime="${escapeHtml(wish.created_at || "")}">${wish.created_at ? new Date(wish.created_at).toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" }) : "신청일 미상"}</time></article>`).join("") : state.operatorWishesError ? `<p class="approval-empty">${escapeHtml(state.operatorWishesError)}</p>` : state.operatorWishes === null ? `<p class="approval-empty">희망 장비 신청을 불러오는 중입니다.</p>` : `<p class="approval-empty">접수된 희망 장비 신청이 없습니다.</p>`;
   const wishPanel = `<section class="operator-panel"><div class="operator-panel-heading"><div><p class="section-kicker">EQUIPMENT WISHES</p><h3>희망 장비 신청</h3><p>학생들이 요청한 장비와 종류, 신청일을 확인할 수 있습니다.</p></div></div><div class="operator-wish-list">${wishRows}</div></section>`;
   elements.operatorBody.innerHTML = `<div class="operator-summary"><div><span>등록 장비</span><strong>${equipment.length}대</strong></div><div><span>대여 신청</span><strong>${applications.length}건</strong></div><div><span>운영자</span><strong>${escapeHtml(profile.email)}</strong></div></div>
     <section class="operator-panel"><div class="operator-panel-heading"><div><p class="section-kicker">APPROVALS</p><h3>대여 신청 승인</h3><p>학생이 신청한 대여를 확인한 뒤 승인 또는 거절할 수 있습니다.</p></div><button class="primary-button operator-approve-all" type="button" ${pendingApplications.length ? "" : "disabled"}>전체 승인</button></div><div class="approval-list">${approvalCards}</div></section>
-    <section class="operator-panel"><div class="operator-panel-heading"><div><p class="section-kicker">EXTENSIONS</p><h3>연장 신청 승인</h3><p>대여 기간 연장 요청을 확인하고 승인하거나 거절합니다.</p></div></div><div class="approval-list">${extensionCards}</div></section>
+    <section class="operator-panel"><div class="operator-panel-heading"><div><p class="section-kicker">EXTENSIONS</p><h3>연장 신청 승인</h3><p>학생별 신청을 묶어 장비별로 검토하고 승인할 수 있습니다.</p></div><button class="primary-button operator-extension-approve-all" type="button" ${pendingExtensions.length ? "" : "disabled"}>전체 승인</button></div><div class="approval-list">${extensionCards}</div></section>
     ${returnPanel}
     ${wishPanel}
     <section class="operator-panel"><div class="operator-panel-heading"><div><p class="section-kicker">EQUIPMENT STATUS</p><h3>장비 대여 상태 관리</h3><p>카테고리를 선택하거나 장비명·식별번호를 검색해 상태를 변경할 수 있습니다.</p></div></div><div class="inventory-toolbar"><label class="inventory-category-filter" for="operatorInventoryCategory">장비 카테고리<select id="operatorInventoryCategory">${inventoryCategories.map((category) => `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`).join("")}</select></label><label class="inventory-search" for="operatorInventorySearch"><span class="sr-only">장비 상태 검색</span><input id="operatorInventorySearch" type="search" placeholder="장비명 또는 식별번호 검색" /></label></div><div class="inventory-status-list">${inventoryRows}</div></section>
@@ -1260,7 +1272,10 @@ function renderOperatorDashboard(profile) {
       const result = await adapter.updateRentalRequestStatus(application.remoteRequestId, nextStatus === "approved" ? "승인" : "거절");
       if (result.error) { showToast("승인 상태를 저장하지 못했어요. 권한과 연결을 확인해주세요.", { centered: true }); return; }
     }
-    application.status = nextStatus;
+    const relatedRows = application.remoteRequestId
+      ? state.applications.filter((entry) => entry.remoteRequestId === application.remoteRequestId && (entry.requestType || "대여") === "대여")
+      : [application];
+    relatedRows.forEach((entry) => { entry.status = nextStatus; });
     writeStorage(storageKeys.applications, state.applications);
     void refreshRentalAvailability();
     renderRentals();
@@ -1268,7 +1283,22 @@ function renderOperatorDashboard(profile) {
   };
   elements.operatorBody.querySelectorAll("[data-approve-id]").forEach((button) => button.addEventListener("click", () => updateApproval(button.dataset.approveId, "approved")));
   elements.operatorBody.querySelectorAll("[data-reject-id]").forEach((button) => button.addEventListener("click", () => updateApproval(button.dataset.rejectId, "rejected")));
-  const updateExtension = (requestId, status) => {
+  const approveRentalGroup = async (key, selectedOnly = false) => {
+    const ids = selectedOnly
+      ? [...elements.operatorBody.querySelectorAll(`[data-approval-item="${CSS.escape(key)}"]:checked`)].map((input) => input.value)
+      : (approvalGroups.find((group) => group.key === key)?.items || []).map((entry) => entry.id);
+    if (!ids.length) { showToast("승인할 장비를 선택해주세요."); return; }
+    const idsToUpdate = ids.filter((id) => {
+      const row = state.applications.find((entry) => entry.id === id);
+      return !row?.remoteRequestId || state.applications.find((entry) => entry.remoteRequestId === row.remoteRequestId && entry.id !== id && ids.includes(entry.id)) === undefined;
+    });
+    await Promise.all(idsToUpdate.map((id) => updateApproval(id, "approved", true)));
+    renderOperatorDashboard(profile);
+    showToast(`${ids.length}개 장비의 대여 신청을 승인했습니다.`);
+  };
+  elements.operatorBody.querySelectorAll("[data-approve-group]").forEach((button) => button.addEventListener("click", () => approveRentalGroup(button.dataset.approveGroup)));
+  elements.operatorBody.querySelectorAll("[data-approve-selected]").forEach((button) => button.addEventListener("click", () => approveRentalGroup(button.dataset.approveSelected, true)));
+  const updateExtension = (requestId, status, silent = false) => {
     const requests = readStorage(storageKeys.extensions, []);
     const request = requests.find((entry) => entry.id === requestId);
     if (!request) return;
@@ -1279,35 +1309,73 @@ function renderOperatorDashboard(profile) {
       writeStorage(storageKeys.applications, state.applications);
     }
     writeStorage(storageKeys.extensions, requests);
-    renderRentals(); renderOperatorDashboard(profile);
-    showToast(status === "approved" ? "연장 신청을 승인했습니다." : "연장 신청을 거절했습니다.");
+    renderRentals();
+    if (!silent) { renderOperatorDashboard(profile); showToast(status === "approved" ? "연장 신청을 승인했습니다." : "연장 신청을 거절했습니다."); }
   };
   elements.operatorBody.querySelectorAll("[data-extension-approve]").forEach((button) => button.addEventListener("click", () => updateExtension(button.dataset.extensionApprove, "approved")));
   elements.operatorBody.querySelectorAll("[data-extension-reject]").forEach((button) => button.addEventListener("click", () => updateExtension(button.dataset.extensionReject, "rejected")));
+  const approveExtensionIds = (ids) => {
+    if (!ids.length) { showToast("승인할 연장 신청이 없습니다."); return; }
+    ids.forEach((id) => updateExtension(id, "approved", true));
+    renderOperatorDashboard(profile);
+    showToast(`연장 신청 ${ids.length}건을 승인했습니다.`);
+  };
+  elements.operatorBody.querySelectorAll("[data-extension-approve-group]").forEach((button) => button.addEventListener("click", () => {
+    const key = button.dataset.extensionApproveGroup;
+    const ids = [...elements.operatorBody.querySelectorAll(`[data-extension-item="${CSS.escape(key)}"]:checked`)].map((input) => input.value);
+    approveExtensionIds(ids);
+  }));
+  elements.operatorBody.querySelector(".operator-extension-approve-all")?.addEventListener("click", () => approveExtensionIds(pendingExtensions.map((request) => request.id)));
   elements.operatorBody.querySelector(".operator-approve-all")?.addEventListener("click", async () => {
-    await Promise.all(pendingApplications.map((application) => updateApproval(application.id, "approved", true)));
+    const allPendingIds = pendingApplications.filter((application) => !application.remoteRequestId || !pendingApplications.some((entry) => entry.remoteRequestId === application.remoteRequestId && entry.id !== application.id)).map((application) => application.id);
+    await Promise.all(allPendingIds.map((id) => updateApproval(id, "approved", true)));
     showToast(`${pendingApplications.length}건을 모두 승인했습니다.`);
     renderOperatorDashboard(profile);
   });
-  const updateReturnRequest = async (requestId, nextStatus) => {
+  const updateReturnRequest = async (requestId, nextStatus, silent = false) => {
     const card = elements.operatorBody.querySelector(`[data-return-card="${CSS.escape(requestId)}"]`);
     const request = state.applications.find((entry) => entry.id === requestId);
     if (!request || !card) return;
     const reason = card.querySelector(".return-review-reason")?.value.trim() || "";
     if (nextStatus === "returned" && [...card.querySelectorAll("[data-return-component]")].some((checkbox) => !checkbox.checked)) { showToast("반납 구성품을 모두 확인해주세요."); return; }
     if (nextStatus === "rejected" && !reason) { showToast("거절 사유를 입력해주세요."); return; }
-    if (request.remoteRequestId && window.BorrowbomSupabase?.isReady()) await window.BorrowbomSupabase.updateRentalRequestStatus(request.remoteRequestId, nextStatus === "returned" ? "반납 완료" : nextStatus === "rejected" ? "거절" : "신청");
+    if (request.remoteRequestId && window.BorrowbomSupabase?.isReady()) {
+      const result = await window.BorrowbomSupabase.updateRentalRequestStatus(request.remoteRequestId, nextStatus === "returned" ? "반납 완료" : nextStatus === "rejected" ? "거절" : "신청");
+      if (result?.error) { showToast("반납 상태를 저장하지 못했어요. 권한과 연결을 확인해주세요."); return; }
+    }
     request.status = nextStatus === "returned" ? "returned" : nextStatus === "rejected" ? "rejected" : "return_hold";
     request.reviewReason = reason;
     const original = state.applications.find((entry) => (entry.requestType || "대여") === "대여" && entry.equipmentId === request.equipmentId && entry.requesterEmail === request.requesterEmail && !["returned", "rejected"].includes(entry.status));
     if (original) { original.returnReviewStatus = request.status; original.returnReviewReason = reason; if (request.status === "returned") original.status = "returned"; }
     if (request.status === "returned") { const item = equipment.find((entry) => entry.id === request.equipmentId); if (item) { item.status = "대출 가능"; item.stock = item.total || 1; } }
-    writeStorage(storageKeys.applications, state.applications); renderRentals(); renderOperatorDashboard(profile);
-    showToast(nextStatus === "returned" ? "반납 신청을 승인했습니다." : nextStatus === "rejected" ? "반납 신청을 거절했습니다." : "반납 신청을 보류했습니다.");
+    writeStorage(storageKeys.applications, state.applications); renderRentals();
+    if (!silent) { renderOperatorDashboard(profile); showToast(nextStatus === "returned" ? "반납 신청을 승인했습니다." : nextStatus === "rejected" ? "반납 신청을 거절했습니다." : "반납 신청을 보류했습니다."); }
   };
   elements.operatorBody.querySelectorAll("[data-return-approve]").forEach((button) => button.addEventListener("click", () => updateReturnRequest(button.dataset.returnApprove, "returned")));
   elements.operatorBody.querySelectorAll("[data-return-hold]").forEach((button) => button.addEventListener("click", () => updateReturnRequest(button.dataset.returnHold, "return_hold")));
   elements.operatorBody.querySelectorAll("[data-return-reject]").forEach((button) => button.addEventListener("click", () => updateReturnRequest(button.dataset.returnReject, "rejected")));
+  const approveReturnIds = async (ids) => {
+    if (!ids.length) { showToast("승인할 반납 장비를 선택해주세요."); return; }
+    const cards = ids.map((id) => elements.operatorBody.querySelector(`[data-return-card="${CSS.escape(id)}"]`));
+    if (cards.some((card) => !card || [...card.querySelectorAll("[data-return-component]")].some((checkbox) => !checkbox.checked))) {
+      showToast("전체 승인 전에 선택한 각 장비의 구성품을 모두 확인해주세요.", { centered: true });
+      return;
+    }
+    await Promise.all(ids.map((id) => updateReturnRequest(id, "returned", true)));
+    renderOperatorDashboard(profile);
+    showToast(`${ids.length}개 장비의 반납을 승인했습니다.`);
+  };
+  elements.operatorBody.querySelectorAll("[data-return-approve-group]").forEach((button) => button.addEventListener("click", () => {
+    const key = button.dataset.returnApproveGroup;
+    const ids = [...elements.operatorBody.querySelectorAll(`[data-return-item="${CSS.escape(key)}"]:checked`)].map((input) => input.value);
+    approveReturnIds(ids);
+  }));
+  elements.operatorBody.querySelectorAll("[data-return-approve-selected]").forEach((button) => button.addEventListener("click", () => {
+    const key = button.dataset.returnApproveSelected;
+    const ids = [...elements.operatorBody.querySelectorAll(`[data-return-item="${CSS.escape(key)}"]:checked`)].map((input) => input.value);
+    approveReturnIds(ids);
+  }));
+  elements.operatorBody.querySelector(".operator-return-approve-all")?.addEventListener("click", () => approveReturnIds(pendingReturnApplications.map((application) => application.id)));
 }
 
 function loadQrGeneratorLibrary() {
