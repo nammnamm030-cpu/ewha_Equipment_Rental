@@ -72,6 +72,7 @@
   .trust-bar div:first-child { padding-left: 0; border-left: 0; }
   .trust-bar strong { font-family: inherit; font-size: 18px; font-weight: 550; line-height: 1.4; color: #fff; }
   .trust-bar span { margin-top: 3px; font-size: 12px; color: #bbd1c3; }
+  .mobile-trust-break { display:none; }
 
   /* Equipment reads like a catalogue: image, asset number, availability. */
   .equipment-section, .rentals-section { padding-top: 64px; padding-bottom: 64px; scroll-margin-top: 20px; }
@@ -711,6 +712,7 @@
   .trust-bar div + div { border-top:0 !important; }
   .trust-bar strong { font-size:13px; line-height:1.4; }
   .trust-bar span { margin-top:3px; font-size:11px; line-height:1.45; overflow-wrap:anywhere; }
+  .mobile-trust-break { display:block; }
 
   .equipment-section { width:calc(100% - 32px) !important; padding-top:18px !important; padding-bottom:28px !important; }
   .equipment-section .section-heading { margin:0 0 10px; }
