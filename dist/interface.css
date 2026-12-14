@@ -195,7 +195,7 @@
   .detail-dialog-footer { display: flex; flex: 0 0 auto; flex-direction: column; gap: 8px; padding: 10px 24px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid #e2e9e3; background: #fff; }
   .detail-dialog-footer[hidden] { display: none !important; }
   .detail-dialog-footer .detail-submit { width: 100%; min-height: 56px; margin: 0; font-size: 17px; font-weight: 700; }
-  .detail-add-feedback { padding: 9px 12px; border: 1px solid #c7ddce; border-radius: 6px; background: #eff6f1; color: #00462a; font-size: 14px; font-weight: 600; line-height: 1.4; text-align: center; }
+  .detail-add-feedback { position: absolute; z-index: 10; top: 50%; left: 50%; width: max-content; max-width: calc(100% - 32px); padding: 13px 20px; border: 1px solid #c7ddce; border-radius: 8px; background: #eff6f1; color: #00462a; box-shadow: 0 12px 34px rgb(0 30 15 / 18%); font-size: 15px; font-weight: 650; line-height: 1.4; text-align: center; transform: translate(-50%, -50%); pointer-events: none; }
   .detail-add-feedback[hidden] { display: none !important; }
   .detail-visual { background: #f7f9f7 !important; min-height: 440px; }
   .detail-visual::before, .detail-visual::after { display: none; }

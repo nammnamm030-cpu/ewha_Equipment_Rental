@@ -1313,7 +1313,7 @@ async function submitApplication(event) {
     if (confirmList) confirmList.innerHTML = confirmationItems || '<p class="approval-empty">확인할 장비가 없습니다.</p>';
     const confirmText = elements.rentalConfirmDialog?.querySelector(".confirm-body p");
     if (confirmText) confirmText.textContent = "신청할 장비와 대여 기간을 확인해주세요.";
-    openDialog(elements.rentalConfirmDialog);
+    openRentalConfirmation();
     return;
   }
   delete event.currentTarget.dataset.confirmed;
@@ -1564,6 +1564,18 @@ function closeDialog(dialog) {
   syncModalScroll();
 }
 
+function openRentalConfirmation() {
+  if (elements.basketDialog.open) elements.basketDialog.close();
+  if (!elements.rentalConfirmDialog.open) elements.rentalConfirmDialog.showModal();
+  syncModalScroll();
+}
+
+function returnToBasketFromConfirmation() {
+  if (elements.rentalConfirmDialog.open) elements.rentalConfirmDialog.close();
+  if (!elements.basketDialog.open) elements.basketDialog.showModal();
+  syncModalScroll();
+}
+
 function adjustBasketDialogForKeyboard() {
   const dialog = elements.basketDialog;
   const viewport = window.visualViewport;
@@ -1687,15 +1699,17 @@ document.querySelector("#authModeToggle")?.addEventListener("click", () => {
   authMode = authMode === "login" ? "signup" : "login";
   openStudentCheck(document.querySelector("#authDialog")?.dataset.next || "basket");
 });
-document.querySelector("#rentalConfirmDialog")?.addEventListener("click", (event) => {
-  if (event.target.closest(".close-confirm")) closeDialog(elements.rentalConfirmDialog);
+document.querySelector("#rentalConfirmDialog")?.addEventListener("click", async (event) => {
+  if (event.target.closest(".close-confirm")) { returnToBasketFromConfirmation(); return; }
   if (event.target.closest("#confirmRentalButton") && pendingApplicationForm) {
-    pendingApplicationForm.dataset.confirmed = "true";
-    closeDialog(elements.rentalConfirmDialog);
-    submitApplication({ preventDefault() {}, currentTarget: pendingApplicationForm });
+    const form = pendingApplicationForm;
     pendingApplicationForm = null;
+    form.dataset.confirmed = "true";
+    returnToBasketFromConfirmation();
+    await submitApplication({ preventDefault() {}, currentTarget: form });
   }
 });
+elements.rentalConfirmDialog?.addEventListener("cancel", (event) => { event.preventDefault(); returnToBasketFromConfirmation(); });
 document.querySelector("#extensionForm")?.addEventListener("submit", submitExtensionRequest);
 elements.extensionDialog?.addEventListener("click", (event) => { if (event.target.closest(".close-extension")) { pendingExtensionRental = null; closeDialog(elements.extensionDialog); } });
 document.querySelector("#qrButton").addEventListener("click", () => { qrAutoAdd = false; elements.qrDialog.dataset.returnPicker = "false"; openQrDialog(); });
@@ -1739,7 +1753,11 @@ elements.qrDialog.addEventListener("close", () => { if (qrScanner?.isScanning) {
   dialog.addEventListener("click", (event) => {
     const rect = dialog.getBoundingClientRect();
     const outside = event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
-    if (outside) dialog === elements.detailDialog ? closeDetailAndReturn() : closeDialog(dialog);
+    if (outside) {
+      if (dialog === elements.detailDialog) closeDetailAndReturn();
+      else if (dialog === elements.rentalConfirmDialog) returnToBasketFromConfirmation();
+      else closeDialog(dialog);
+    }
   });
 });
 
