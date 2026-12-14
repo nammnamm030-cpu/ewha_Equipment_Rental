@@ -144,6 +144,7 @@ let detailReturnTarget = "";
 const rentalGroupExpansion = new Map();
 let studentRentalSyncTimer = null;
 let authMode = "login";
+let recoveryLinkPending = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("type") === "recovery";
 let qrAutoAdd = false;
 let qrReturning = false;
 let qrAdminOperation = null;
@@ -152,6 +153,7 @@ let qrHandled = false;
 let rentalsViewTab = "active";
 let rentalsStatusFilter = "all";
 let equipmentInitialization = Promise.resolve();
+let authRecoverySubscription = null;
 const koreanHolidays = {
   "2026-01-01": "신정", "2026-02-16": "설날 연휴", "2026-02-17": "설날", "2026-02-18": "설날 연휴",
   "2026-03-01": "삼일절", "2026-03-02": "삼일절 대체공휴일", "2026-05-01": "근로자의 날", "2026-05-05": "어린이날",
@@ -368,6 +370,7 @@ async function initializeSupabaseEquipment() {
   try {
     await adapter.initialize(window.BORROWBOM_SUPABASE_CONFIG);
     if (!adapter.isReady()) return;
+    setupPasswordRecoveryListener(adapter);
     const result = await adapter.listEquipment();
     if (result.error || !Array.isArray(result.data) || result.data.length === 0) {
       showToast("Supabase 장비를 불러오지 못해 목업 데이터를 표시합니다.");
@@ -1049,15 +1052,26 @@ function openStudentCheck(next = "basket") {
   const emailField = form.elements.requesterEmail.closest(".field");
   const passwordField = form.elements.password.closest(".field");
   const loginMode = authMode === "login";
-  nameField.hidden = loginMode;
-  emailField.hidden = loginMode;
-  form.elements.requesterName.required = authMode === "signup";
-  form.elements.requesterEmail.required = authMode === "signup";
-  title.textContent = isOperator ? "운영자 로그인" : authMode === "signup" ? "회원가입" : (isReviews ? "학생 리뷰 로그인" : isReturn ? t("returnStudentCheck") : t("rentalStudentCheck"));
-  intro.textContent = isOperator ? "학교 학번과 Supabase Auth 비밀번호로 로그인해주세요." : authMode === "signup" ? "이름·학번·학교 이메일·비밀번호를 등록해주세요." : isReviews ? "학생 로그인 후 장비별 별점과 후기를 볼 수 있어요." : "학번과 비밀번호로 로그인해주세요.";
-  submit.textContent = authMode === "signup" ? "회원가입" : "로그인";
+  const signupMode = authMode === "signup";
+  const emailOnlyMode = authMode === "resend" || authMode === "reset";
+  const recoveryMode = authMode === "recovery";
+  const confirmField = document.querySelector("#authPasswordConfirmField");
+  nameField.hidden = !signupMode;
+  emailField.hidden = !(signupMode || emailOnlyMode);
+  passwordField.hidden = emailOnlyMode;
+  if (confirmField) confirmField.hidden = !recoveryMode;
+  form.elements.requesterName.required = signupMode;
+  form.elements.requesterEmail.required = signupMode || emailOnlyMode;
+  form.elements.password.required = !emailOnlyMode;
+  form.elements.password.autocomplete = recoveryMode ? "new-password" : "current-password";
+  form.elements.passwordConfirm.required = recoveryMode;
+  title.textContent = isOperator ? "운영자 로그인" : signupMode ? "회원가입" : authMode === "resend" ? "인증 메일 재발송" : authMode === "reset" ? "비밀번호 재설정" : recoveryMode ? "새 비밀번호 설정" : (isReviews ? "학생 리뷰 로그인" : isReturn ? t("returnStudentCheck") : t("rentalStudentCheck"));
+  intro.textContent = isOperator ? "학교 학번과 Supabase Auth 비밀번호로 로그인해주세요." : signupMode ? "이름·학번·학교 이메일·비밀번호를 등록해주세요." : authMode === "resend" ? "가입할 때 사용한 학교 이메일을 입력해주세요." : authMode === "reset" ? "가입한 학교 이메일로 비밀번호 재설정 링크를 보내드립니다." : recoveryMode ? "새 비밀번호를 입력하고 확인해주세요." : isReviews ? "학생 로그인 후 장비별 별점과 후기를 볼 수 있어요." : "학번과 비밀번호로 로그인해주세요.";
+  submit.textContent = signupMode ? "회원가입" : authMode === "resend" ? "인증 메일 보내기" : authMode === "reset" ? "재설정 메일 보내기" : recoveryMode ? "새 비밀번호 저장" : "로그인";
   const modeToggle = document.querySelector("#authModeToggle");
-  if (modeToggle) { modeToggle.textContent = authMode === "signup" ? "이미 가입하셨나요? 로그인" : "처음 이용하시나요? 회원가입"; modeToggle.hidden = isOperator; }
+  if (modeToggle) { modeToggle.textContent = signupMode ? "이미 가입하셨나요? 로그인" : "처음 이용하시나요? 회원가입"; modeToggle.hidden = isOperator || emailOnlyMode || recoveryMode; }
+  const supportActions = document.querySelector("#authSupportActions");
+  if (supportActions) supportActions.hidden = isOperator || !loginMode;
   passwordField.querySelector("label").firstChild.textContent = "비밀번호 ";
   const labels = form.querySelectorAll("label");
   [t("name"), t("studentNumber"), t("email")].forEach((label, index) => { if (labels[index]) labels[index].firstChild.textContent = label + " "; });
@@ -1072,6 +1086,20 @@ function openStudentCheck(next = "basket") {
   openDialog(elements.authDialog);
 }
 
+function studentAuthErrorMessage(authError, fallback = "요청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요.") {
+  const code = String(authError?.code || authError?.name || "").toLowerCase();
+  const message = String(authError?.message || authError?.error_description || authError?.context?.body?.message || authError?.context?.body?.error || "").toLowerCase();
+  const detail = `${code} ${message}`;
+  if (/over_email_send_rate_limit|email rate limit|rate limit exceeded/.test(detail)) return "이메일 발송 한도에 도달했습니다. 잠시 기다린 뒤 다시 시도해주세요.";
+  if (/email_address_invalid|invalid email|email.*invalid/.test(detail)) return "학교 이메일 주소를 확인해주세요. ewhain.net 또는 ewha.ac.kr 주소를 입력할 수 있습니다.";
+  if (/student_profiles_student_number_key|student_number.*(duplicate|unique)|duplicate key.*student_number/.test(detail)) return "이미 등록된 학번입니다. 기존 계정으로 로그인하거나 학번을 확인해주세요.";
+  if (/student_profiles_email_key|email.*(already|duplicate|unique)|user_already_exists|email_exists/.test(detail)) return "이미 등록된 이메일입니다. 기존 계정으로 로그인하거나 인증 메일 재발송을 이용해주세요.";
+  if (/weak_password|password.*(weak|short)|should be at least/.test(detail)) return "비밀번호가 너무 짧거나 안전하지 않습니다. 6자 이상으로 설정해주세요.";
+  if (/23505|unique constraint/.test(detail)) return "학번 또는 이메일이 이미 등록되어 있습니다. 입력 정보를 확인하거나 기존 계정으로 로그인해주세요.";
+  if (/network|fetch|timeout|failed to fetch/.test(detail)) return "서버에 연결하지 못했습니다. 네트워크를 확인한 뒤 다시 시도해주세요.";
+  return fallback;
+}
+
 async function submitStudentCheck(event) {
   event.preventDefault();
   const form = event.currentTarget;
@@ -1081,6 +1109,49 @@ async function submitStudentCheck(event) {
   const email = validation.validateEmail(form.elements.requesterEmail.value);
   const studentNumber = validation.validateStudentNumber(form.elements.studentNumber.value);
   const error = form.querySelector("#authError");
+  error.textContent = "";
+  if (authMode === "recovery") {
+    const confirmPassword = String(form.elements.passwordConfirm.value || "");
+    if (password.length < 6) { error.textContent = "새 비밀번호를 6자 이상 입력해주세요."; return; }
+    if (password !== confirmPassword) { error.textContent = "새 비밀번호가 서로 일치하지 않습니다."; return; }
+    const adapter = window.BorrowbomSupabase;
+    if (!adapter?.isReady()) { error.textContent = "계정 연결을 확인할 수 없습니다. 네트워크 연결 후 다시 시도해주세요."; return; }
+    const submit = form.querySelector("button[type=submit]");
+    submit.disabled = true;
+    let result;
+    try { result = await adapter.client.auth.updateUser({ password }); }
+    catch (authError) { result = { error: authError }; }
+    submit.disabled = false;
+    if (result?.error) { error.textContent = studentAuthErrorMessage(result.error, "비밀번호를 변경하지 못했습니다. 재설정 링크가 만료되었는지 확인해주세요."); return; }
+    await adapter.client.auth.signOut();
+    form.reset();
+    authMode = "login";
+    openStudentCheck(elements.authDialog.dataset.next || "basket");
+    document.querySelector("#authError").textContent = "비밀번호를 변경했습니다. 새 비밀번호로 로그인해주세요.";
+    return;
+  }
+  if (authMode === "resend" || authMode === "reset") {
+    if (!email.valid) { error.textContent = email.message; return; }
+    const adapter = window.BorrowbomSupabase;
+    if (!adapter?.isReady()) { error.textContent = "계정 연결을 확인할 수 없습니다. 네트워크 연결 후 다시 시도해주세요."; return; }
+    const submit = form.querySelector("button[type=submit]");
+    submit.disabled = true;
+    let result;
+    try {
+      result = authMode === "resend"
+        ? await adapter.resendStudentConfirmation(email.value)
+        : await adapter.requestStudentPasswordReset(email.value);
+    } catch (authError) { result = { error: authError }; }
+    submit.disabled = false;
+    if (result?.error) { error.textContent = studentAuthErrorMessage(result.error, "메일 요청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요."); return; }
+    const completedMode = authMode;
+    authMode = "login";
+    openStudentCheck(elements.authDialog.dataset.next || "basket");
+    document.querySelector("#authError").textContent = completedMode === "resend"
+      ? "해당 주소에 미인증 가입이 있으면 인증 메일을 보냈습니다. 받은 편지함과 스팸함을 확인해주세요. 발송 한도에 걸리면 잠시 기다려주세요."
+      : "해당 주소에 계정이 있으면 비밀번호 재설정 링크를 보냈습니다. 받은 편지함과 스팸함을 확인해주세요.";
+    return;
+  }
   const isOperatorLogin = elements.authDialog.dataset.next === "operator";
   const isOperatorAccount = isOperatorLogin || studentNumber.value === operatorStudentNumber;
   const firstError = (authMode === "login" ? [studentNumber, { valid: password.length >= 6, message: "비밀번호를 6자 이상 입력해주세요." }] : [name, studentNumber, email, { valid: password.length >= 6, message: "비밀번호를 6자 이상 입력해주세요." }]).find((result) => !result.valid);
@@ -1124,7 +1195,7 @@ async function submitStudentCheck(event) {
     try { result = await adapter.signUpStudent({ name: name.value, studentNumber: studentNumber.value, email: email.value }, password); }
     catch (_) { result = { error: new Error("계정 등록 요청에 실패했습니다.") }; }
     submit.disabled = false;
-    if (result?.error) { error.textContent = "회원가입을 완료하지 못했습니다. 학번·학교 이메일이 이미 등록되었는지 확인해주세요."; return; }
+    if (result?.error) { error.textContent = studentAuthErrorMessage(result.error, "회원가입을 완료하지 못했습니다. 입력한 정보와 서버 상태를 확인한 뒤 다시 시도해주세요."); return; }
     if (result?.data?.session && result.data.user) {
       const user = result.data.user;
       const profile = { name: user.user_metadata?.full_name || name.value, studentNumber: String(user.user_metadata?.student_number || studentNumber.value).toUpperCase(), email: user.email, userId: user.id };
@@ -2746,6 +2817,14 @@ async function restoreStudentAuthSession() {
   try {
     const { data, error } = await adapter.client.auth.getSession();
     const user = data?.session?.user;
+    if (!error && user && recoveryLinkPending) {
+      recoveryLinkPending = false;
+      authMode = "recovery";
+      openStudentCheck("basket");
+      document.querySelector("#authError").textContent = "";
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      return;
+    }
     if (error || !user || user.app_metadata?.role === "admin") return;
     const studentNumber = String(user.app_metadata?.student_number || user.user_metadata?.student_number || "").trim().toUpperCase();
     const email = String(user.email || "").trim().toLowerCase();
@@ -2755,6 +2834,23 @@ async function restoreStudentAuthSession() {
     await refreshStudentRentalApplications(profile);
     renderRentals();
   } catch (_) { /* Keep the last local view if session restoration is offline. */ }
+}
+
+function setupPasswordRecoveryListener(adapter) {
+  if (authRecoverySubscription || !adapter?.isReady()) return;
+  const { data } = adapter.client.auth.onAuthStateChange((event) => {
+    if (event !== "PASSWORD_RECOVERY" || authMode === "recovery") return;
+    window.setTimeout(() => {
+      if (new URLSearchParams(window.location.search).has("admin")) return;
+      authMode = "recovery";
+      openStudentCheck("basket");
+      const form = document.querySelector("#authForm");
+      form.elements.password.value = "";
+      form.elements.passwordConfirm.value = "";
+      document.querySelector("#authError").textContent = "";
+    }, 0);
+  });
+  authRecoverySubscription = data?.subscription || null;
 }
 
 async function openWishDialog() {
@@ -2948,6 +3044,10 @@ document.querySelector("#authModeToggle")?.addEventListener("click", () => {
   authMode = authMode === "login" ? "signup" : "login";
   openStudentCheck(document.querySelector("#authDialog")?.dataset.next || "basket");
 });
+document.querySelectorAll("[data-auth-mode]").forEach((button) => button.addEventListener("click", () => {
+  authMode = button.dataset.authMode === "reset" ? "reset" : "resend";
+  openStudentCheck(document.querySelector("#authDialog")?.dataset.next || "basket");
+}));
 document.querySelectorAll("#rentalConfirmDialog .close-confirm").forEach((button) => {
   button.addEventListener("click", (event) => {
     event.preventDefault();

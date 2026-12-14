@@ -198,6 +198,9 @@
   .auth-body form { gap: 18px; }
   .auth-body .field[hidden] { display: none !important; }
   .auth-mode-toggle { color: #506d5a; font-size: 14px; min-height: 44px; }
+  .auth-support-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 20px; margin-top: -8px; }
+  .auth-support-actions[hidden] { display: none !important; }
+  .auth-support-actions .text-action { min-height: 40px; color: #506d5a; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
   .auth-intro, .qr-intro, .basket-notice, .return-history-note, .return-history-empty { color: #66746b; font-size: 14px; }
   .application-ready-hint { min-height: 1.4em; margin: 9px 0 0; color: #68766d; font-size: 13px; line-height: 1.5; text-align: center; }
   .application-ready-hint:empty { display: none; }

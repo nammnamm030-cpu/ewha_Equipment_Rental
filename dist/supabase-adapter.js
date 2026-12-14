@@ -33,6 +33,20 @@
         }
       });
     },
+    async resendStudentConfirmation(email) {
+      if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
+      return this.client.auth.resend({
+        type: "signup",
+        email: String(email || "").trim().toLowerCase(),
+        options: { emailRedirectTo: window.location.origin + window.location.pathname }
+      });
+    },
+    async requestStudentPasswordReset(email) {
+      if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
+      return this.client.auth.resetPasswordForEmail(String(email || "").trim().toLowerCase(), {
+        redirectTo: window.location.origin + window.location.pathname
+      });
+    },
     async signInStudentByNumber(studentNumber, password) {
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
       const result = await this.client.functions.invoke("student-login-by-number", {
