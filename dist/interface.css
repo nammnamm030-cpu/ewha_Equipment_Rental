@@ -172,6 +172,9 @@
   .form-error { min-height: 0; margin: 6px 0; font-size: 13px; }
   .form-error:empty { display: none; }
   .equipment-picker-dialog[open] { display: flex; flex-direction: column; box-sizing: border-box; position: fixed !important; top: 50% !important; left: 50% !important; top: 50svh !important; left: 50vw !important; right: auto !important; bottom: auto !important; width: min(1120px, calc(100vw - 48px)); height: min(88vh, 860px); max-height: calc(100vh - 32px); height: min(88svh, 860px); max-height: calc(100svh - 32px); margin: 0 !important; overflow: hidden; transform: translate(-50%, -50%); }
+  .basket-dialog[open] { display: flex; flex-direction: column; box-sizing: border-box; width: min(650px, calc(100vw - 32px)); height: min(86svh, 780px); max-height: calc(100svh - 24px); margin: auto; overflow: hidden; }
+  .basket-dialog > .dialog-header { flex: 0 0 auto; }
+  .basket-body { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
   .equipment-picker-dialog > .dialog-header, .picker-dialog-footer { flex: 0 0 auto; }
   .equipment-picker-dialog > .dialog-header { position: relative; top: auto; }
   .equipment-picker-body { box-sizing: border-box; flex: 1 1 auto; min-height: 0; min-width: 0; padding: 24px 28px 20px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; }

@@ -1561,6 +1561,34 @@ function closeDialog(dialog) {
   syncModalScroll();
 }
 
+function adjustBasketDialogForKeyboard() {
+  const dialog = elements.basketDialog;
+  const viewport = window.visualViewport;
+  if (!dialog?.open || !viewport || !dialog.contains(document.activeElement) || !document.activeElement.matches("input, textarea, select")) {
+    if (dialog) ["top", "left", "width", "height", "max-height", "margin", "transform"].forEach((property) => dialog.style.removeProperty(property));
+    return;
+  }
+  if (viewport.height > window.innerHeight - 100) {
+    ["top", "left", "width", "height", "max-height", "margin", "transform"].forEach((property) => dialog.style.removeProperty(property));
+    return;
+  }
+  const height = Math.max(240, Math.floor(viewport.height - 16));
+  dialog.style.top = `${Math.max(8, Math.floor(viewport.offsetTop + 8))}px`;
+  dialog.style.left = "50%";
+  dialog.style.width = "calc(100vw - 24px)";
+  dialog.style.height = `${height}px`;
+  dialog.style.maxHeight = `${height}px`;
+  dialog.style.margin = "0";
+  dialog.style.transform = "translateX(-50%)";
+}
+
+elements.basketDialog.addEventListener("focusin", (event) => {
+  if (event.target.matches("input, textarea, select")) window.requestAnimationFrame(adjustBasketDialogForKeyboard);
+});
+elements.basketDialog.addEventListener("focusout", () => window.setTimeout(adjustBasketDialogForKeyboard, 80));
+window.visualViewport?.addEventListener("resize", adjustBasketDialogForKeyboard);
+window.visualViewport?.addEventListener("scroll", adjustBasketDialogForKeyboard);
+
 let lockedModalScrollY = 0;
 function syncModalScroll() {
   const hasOpenDialog = Boolean(document.querySelector("dialog[open]"));
