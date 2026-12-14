@@ -803,13 +803,16 @@
 
   /* Edge-to-edge equipment detail; only the content region scrolls. */
   dialog button.icon-button { display:grid; place-items:center; width:44px; height:44px; min-height:44px; padding:0; border:0 !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important; color:#344b3a; font-size:30px; font-weight:400; line-height:1; }
-  .detail-dialog[open] { position:fixed !important; inset:0 !important; display:flex; flex-direction:column; box-sizing:border-box; width:100vw !important; height:100vh !important; height:100dvh !important; max-width:none !important; max-height:100dvh !important; margin:0 !important; padding:env(safe-area-inset-top) 0 0; border:0 !important; border-radius:0 !important; overflow:hidden; overscroll-behavior:contain; }
+  /* Mobile dialog geometry: cancel desktop centering translations explicitly. */
+  .detail-dialog[open] { position:fixed !important; inset:0 !important; top:0 !important; right:0 !important; bottom:0 !important; left:0 !important; display:flex; flex-direction:column; box-sizing:border-box; width:100vw !important; height:100vh !important; height:100dvh !important; max-width:none !important; max-height:100dvh !important; margin:0 !important; padding:env(safe-area-inset-top) 0 0; border:0 !important; border-radius:0 !important; overflow:hidden; transform:none !important; translate:none !important; overscroll-behavior:contain; }
+  .equipment-picker-dialog[open] { position:fixed !important; inset:0 !important; top:0 !important; right:0 !important; bottom:0 !important; left:0 !important; box-sizing:border-box; width:100vw !important; height:100vh !important; height:100dvh !important; max-width:none !important; max-height:100dvh !important; margin:0 !important; border:0 !important; border-radius:0 !important; transform:none !important; translate:none !important; }
+  .rentals-modal[open] { transform:none !important; translate:none !important; }
   .detail-dialog-header { position:relative; z-index:6; display:flex; flex:0 0 auto; align-items:center; min-height:64px; padding:7px 56px 7px 16px; border-bottom:1px solid #e1e7e2; background:#fff; }
   .detail-dialog-header .section-kicker { margin:0; font-size:14px; line-height:1.4; }
   .detail-dialog-header h2 { margin:1px 0 0; font-size:22px; line-height:1.3; }
   .detail-dialog-header .close-detail { position:absolute; top:8px; right:8px; width:44px; height:44px; }
-  #detailContent { display:flex; flex:1 1 auto; min-height:0; flex-direction:column; overflow:hidden; }
-  .detail-dialog .detail-layout { display:flex; flex:1 1 auto; min-height:0; flex-direction:column; overflow:hidden; }
+  #detailContent { display:flex; flex:1 1 auto; min-width:0; min-height:0; flex-direction:column; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+  .detail-dialog .detail-layout { display:flex; flex:0 0 auto; min-width:0; min-height:0; flex-direction:column; overflow:visible; }
   .detail-dialog .detail-left-column { order:0; width:100%; box-sizing:border-box; flex:0 0 auto; padding:10px 16px 0; }
   .detail-dialog .detail-visual { width:100%; height:205px; flex:0 0 205px; min-height:0 !important; border-radius:4px; }
   .detail-dialog .detail-photo { padding:4px !important; object-fit:contain; }
@@ -819,7 +822,7 @@
   .detail-dialog .detail-components { padding:8px 0 0 !important; }
   .detail-dialog .detail-components ul { display:flex; flex-wrap:wrap; gap:3px 12px; padding:0; list-style:none; }
   .detail-dialog .detail-components li { padding:0; background:transparent; }
-  .detail-dialog .detail-pane { order:1; width:100%; box-sizing:border-box; flex:1 1 auto; min-height:0; padding:8px 16px 20px !important; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+  .detail-dialog .detail-pane { order:1; width:100%; box-sizing:border-box; flex:0 0 auto; min-width:0; min-height:0; padding:8px 16px 20px !important; overflow:visible; }
   .detail-dialog .detail-pane .dialog-topline { position:relative; top:auto; padding:0 50px 4px 0; }
   .detail-dialog .detail-pane .section-kicker { font-size:14px; }
   .detail-dialog .detail-pane h2 { font-size:22px; }
@@ -858,4 +861,37 @@
   .detail-dialog .detail-left-column { padding-right:12px; padding-left:12px; }
   .detail-dialog .detail-visual { height:176px; flex-basis:176px; }
   .detail-dialog .detail-pane { padding-right:12px !important; padding-left:12px !important; }
+}
+
+/* Small-screen popup geometry guard: reset centered offsets and bound every dialog. */
+@media (max-width:620px) {
+  dialog[open]:not(.detail-dialog):not(.equipment-picker-dialog):not(.rentals-modal):not(.operator-dialog) {
+    box-sizing: border-box;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+  }
+  .confirm-dialog[open] { overflow-y: auto; }
+  .equipment-picker-dialog[open] {
+    position: fixed !important;
+    inset: 0 !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    max-width: none !important;
+    max-height: 100dvh !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    transform: none !important;
+    translate: none !important;
+  }
+  .rentals-modal[open] {
+    transform: none !important;
+    translate: none !important;
+  }
 }
