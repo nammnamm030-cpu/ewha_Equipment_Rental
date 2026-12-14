@@ -62,6 +62,7 @@
   .hero-actions .primary-action, .hero-actions .hero-return, .hero-actions .qr-hero-button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; min-width: 0; min-height: 72px; padding: 8px; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #fff; font-size: 14px; font-weight: 650; line-height: 1.25; white-space: nowrap; }
   .hero-actions .primary-action:hover, .hero-actions .hero-return:hover, .hero-actions .qr-hero-button:hover { background: rgb(255 255 255 / 7%); box-shadow: none; }
   .hero-menu-icon { display: block; width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .hero-actions > button > .hero-menu-icon { display: block !important; visibility: visible; opacity: 1; }
   .qr-icon { width: 20px; height: 20px; }
   .hero-actions .text-action { display: block; grid-column: 1 / -1; justify-self: end; width: auto; margin: 0; padding: 0; color: #bed4c7; font-size: 13px; font-weight: 400; }
   .text-action strong { margin-left: 8px; font-weight: 550; border-bottom: 1px solid #90ae9d; }
@@ -583,71 +584,7 @@
 .detail-dialog .dialog-topline { position:sticky; z-index:10; top:-1px; padding:8px 42px 10px 0; background:#fff; }
 .detail-dialog .detail-pane { padding-top:14px; }
 .holiday-note { color:#68766d; }
-@media(max-width:620px){
-  .rentals-modal[open] { position:fixed!important; inset:0!important; width:100vw!important; height:100dvh!important; max-width:none!important; max-height:100dvh!important; margin:0!important; border:0!important; border-radius:0!important; }
-  .rentals-modal>.dialog-header { min-height:44px; padding:5px 13px; }
-  .rentals-modal>.dialog-header h2 { font-size:16px; }
-  .rentals-modal>.dialog-header .icon-button { width:34px; height:34px; }
-  .rentals-modal>#rentalsDialogBody { padding:0 0 env(safe-area-inset-bottom); }
-  .rentals-modal .rentals-section { padding:9px 12px 18px; }
-  .rental-summary-strip { gap:5px; margin-bottom:8px; }
-  .rental-summary-strip button { display:grid; justify-items:center; align-content:center; gap:0; min-height:42px; padding:3px 2px; }
-  .rental-summary-strip button span { max-width:100%; font-size:10px; }
-  .rental-summary-strip button strong { font-size:14px; line-height:1.15; }
-  .rental-view-toolbar { align-items:center; gap:5px; margin-bottom:8px; }
-  .rental-view-tabs button { min-height:33px; padding:0 8px; font-size:12px; }
-  .rental-view-toolbar select { min-width:108px; max-width:42vw; min-height:32px; padding-left:6px; font-size:11px; }
-  .rental-group-heading { margin:5px 0; }
-  .rental-request-list { gap:6px; }
-  .rental-request-heading { padding:7px 8px; }
-  .rental-request-meta { grid-template-columns:1fr; gap:4px; padding:6px 8px; }
-  .rental-request-meta>span { grid-template-columns:58px minmax(0,1fr); align-items:baseline; gap:5px; }
-  .rental-request-meta strong { font-size:11px; }
-  .rental-equipment-row { grid-template-columns:32px minmax(0,1fr) auto; gap:5px 7px; padding:7px 8px; }
-  .rental-equipment-thumb { grid-row:1 / span 2; width:30px; height:30px; }
-  .rental-equipment-copy strong { font-size:11px; }
-  .rental-equipment-copy span { font-size:9px; }
-  .rental-equipment-state { grid-column:3; grid-row:1; }
-  .rental-equipment-state .status-chip { font-size:9px; }
-  .rental-equipment-actions { grid-column:2 / -1; justify-content:flex-start; flex-wrap:wrap; }
-  .rental-equipment-actions button { min-height:26px; font-size:10px; }
-  .rental-request-footer { align-items:flex-start; padding:6px 8px; }
-  .rental-request-footer>span { line-height:1.35; }
-  .rental-request-footer .rental-cancel-button { flex:0 0 auto; }
-  .steps-list { grid-template-columns:1fr!important; gap:16px; }
-  .equipment-grid.list-view .equipment-table-wrap { overflow:visible; border:0; background:transparent; }
-  .equipment-grid.list-view .equipment-table { display:block; width:100%; min-width:0; }
-  .equipment-grid.list-view .equipment-table thead { display:none; }
-  .equipment-grid.list-view .equipment-table tbody { display:grid; gap:8px; }
-  .equipment-grid.list-view .equipment-table tr { display:grid; grid-template-columns:46px minmax(0,1fr) auto; align-items:center; gap:4px 9px; padding:10px; border:1px solid #e2e8e3; border-radius:7px; background:#fff; }
-  .equipment-grid.list-view .equipment-table td { display:block; min-width:0; padding:0; border:0; font-size:11px; }
-  .equipment-grid.list-view .equipment-table td:first-child { grid-row:1 / span 2; }
-  .equipment-grid.list-view .equipment-table td:nth-child(2) { grid-column:2; grid-row:1 / span 2; }
-  .equipment-grid.list-view .equipment-table td:nth-child(3) { grid-column:3; grid-row:1; text-align:right; white-space:nowrap; }
-  .equipment-grid.list-view .equipment-table td:nth-child(4), .equipment-grid.list-view .equipment-table td:nth-child(5) { display:none; }
-  .equipment-grid.list-view .equipment-table td:nth-child(6) { grid-column:3; grid-row:2; text-align:right; }
-  .equipment-grid.list-view .list-rent-button { min-height:30px; padding:0 9px; font-size:11px; }
-  .equipment-grid.list-view .equipment-list-photo { width:44px; height:42px; }
-  .equipment-grid.list-view .equipment-table td:nth-child(2) strong { font-size:12px; }
-  .equipment-grid.list-view .equipment-table td:nth-child(2) small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .detail-dialog[open] { height:min(92svh,860px)!important; }
-  .detail-dialog .detail-layout { display:flex; flex-direction:column; }
-  .detail-dialog .detail-pane { order:1; padding:12px 16px 18px; }
-  .detail-dialog .detail-visual { order:2; flex:0 0 118px; min-height:118px; }
-  .detail-dialog .detail-photo { padding:10px; }
-  .detail-dialog .dialog-topline { padding-right:40px; }
-  .rental-item { grid-template-columns:42px minmax(0,1fr) auto; gap:6px 9px; padding:11px; }
-  .rental-thumb { grid-row:1 / span 2; width:38px; height:40px; }
-  .rental-name strong { font-size:13px; }
-  .rental-name span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:10px; }
-  .rental-detail { grid-column:2; gap:4px; }
-  .rental-detail strong { font-size:11px; }
-  .rental-countdown { grid-column:3; font-size:11px; }
-  .rental-actions { grid-column:2 / -1; justify-content:flex-start; gap:5px; }
-  .rental-actions button { min-height:32px; padding:0 8px; font-size:11px; }
-  .rental-group-heading h3 { font-size:16px; }
-  .bulk-return-button { padding:0 9px; font-size:11px; }
-}
+
 
 /* Student equipment details: specifications stay at top left, booking controls at right. */
 .detail-dialog[open] { width:min(1040px,calc(100vw - 40px)); }
@@ -674,34 +611,8 @@
 .calendar-day.is-fully-booked:disabled::after { display:none; }
 .calendar-legend-full { padding:0 3px; background:repeating-linear-gradient(135deg,#f1f3f1,#f1f3f1 3px,#e2e6e3 3px,#e2e6e3 5px); color:#56635a; }
 #equipmentTitle:focus { outline:none; }
-@media(max-width:700px){
- .detail-dialog[open] { width:calc(100vw - 20px); height:min(92dvh,900px)!important; max-height:calc(100dvh - 16px); }
- .detail-dialog .detail-layout { display:flex; flex-direction:column; gap:0; }
- .detail-dialog .detail-left-column { order:0; width:100%; box-sizing:border-box; padding:12px 14px 2px; }
- .detail-dialog .detail-visual { width:100%; height:190px; flex:0 0 190px; min-height:0!important; }
- .detail-dialog .detail-left-info { padding-top:10px; }
- .detail-dialog .detail-left-info>h3,.detail-dialog .detail-components h3 { font-size:14px; }
- .detail-dialog .detail-left-info .detail-description,.detail-dialog .detail-components li { font-size:12px; }
- .detail-dialog .detail-components { padding-top:8px!important; }
- .detail-dialog .detail-pane { order:1; width:100%; box-sizing:border-box; padding:10px 14px 104px!important; }
- .detail-dialog .detail-pane .dialog-topline { position:relative; top:auto; padding-right:40px; }
- .detail-dialog .detail-pane .dialog-topline .close-detail { position:absolute; top:0; right:0; }
- .detail-dialog .detail-pane .section-kicker { font-size:11px; }
- .detail-dialog .detail-pane h2 { font-size:19px; }
- .detail-dialog .detail-pane .date-fields { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
- .detail-dialog .detail-pane .date-trigger { min-width:0; padding:9px 7px; font-size:13px; }
- .detail-dialog .detail-pane .detail-facts { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
- .detail-dialog .detail-dialog-footer { position:sticky; flex:0 0 auto; width:100%; margin-top:auto; padding:8px 12px calc(9px + env(safe-area-inset-bottom)); }
- .detail-dialog .detail-dialog-footer .detail-submit { min-height:48px; font-size:15px; }
- .detail-dialog .date-calendar { padding:9px; }
- .detail-dialog .calendar-weekday,.detail-dialog .calendar-day { min-height:34px; }
-}
-@media(max-width:390px){
- .detail-dialog .detail-left-column { padding-right:11px; padding-left:11px; }
- .detail-dialog .detail-visual { height:164px; flex-basis:164px; }
- .detail-dialog .detail-pane { padding-right:11px!important; padding-left:11px!important; }
- .detail-dialog .date-calendar-legend { gap:5px 9px; font-size:10px; }
-}
+
+
 
 /* Standalone administrator console: persistent desktop sidebar, mobile drawer. */
 .standalone-admin .operator-dialog[open] { position:fixed; inset:0; display:block; width:100vw; height:100dvh; max-width:none; max-height:none; margin:0; padding:0; overflow:hidden; border:0; border-radius:0!important; background:#f4f6f4; box-shadow:none; }
@@ -756,149 +667,195 @@
 .rental-summary-strip strong small { margin-left:2px; color:inherit; font-size:10px; font-weight:500; }
 .request-pickup-button { margin:0 10px 8px; }
 @media (max-width:620px) {
-  html { scroll-padding-top:70px; }
-  body { padding-bottom:calc(54px + env(safe-area-inset-bottom)); }
-  .header-inner { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 8px; width:calc(100% - 32px); min-height:0; padding:6px 0 5px; }
+  html { scroll-padding-top:72px; -webkit-text-size-adjust:100%; }
+  body { padding-bottom:calc(58px + env(safe-area-inset-bottom)); font-size:16px; line-height:1.5; }
+  button, input, select, textarea { font-size:16px; }
+  .header-inner { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:5px 8px; width:calc(100% - 32px); min-height:0; padding:7px 0 6px; }
   .brand { order:0; flex:1 1 175px; gap:6px; min-width:0; }
-  .brand-logo { width:27px; height:27px; flex:0 0 27px; }
-  .brand-copy { max-width:none; line-height:1.15; }
-  .brand-copy strong { font-size:12px; line-height:1.2; }
-  .basket-button { order:2; flex:0 0 32px; min-width:32px; min-height:32px; padding:2px; border:0; background:transparent; font-size:0; }
-  .basket-button svg { width:23px; height:23px; }
-  .basket-button .basket-count { top:-2px; right:-3px; min-width:16px; height:16px; font-size:9px; }
-  .basket-count { min-width:18px; height:18px; font-size:10px; }
-  .header-profile { order:1; display:flex; flex:0 0 auto; width:auto; max-width:none; align-items:center; justify-content:flex-end; gap:6px; margin:0; font-size:11px; white-space:nowrap; }
+  .brand-logo { width:29px; height:29px; flex:0 0 29px; }
+  .brand-copy { max-width:none; line-height:1.2; }
+  .brand-copy strong { font-size:14px; line-height:1.25; }
+  .basket-button { order:2; flex:0 0 40px; min-width:40px; min-height:44px; padding:2px; border:0; background:transparent; font-size:0; }
+  .basket-button svg { width:24px; height:24px; }
+  .basket-button .basket-count { top:0; right:-2px; min-width:17px; height:17px; font-size:10px; }
+  .header-profile { order:1; display:flex; flex:0 0 auto; align-items:center; justify-content:flex-end; gap:8px; margin:0; font-size:14px; white-space:nowrap; }
   .header-profile[hidden] { display:none; }
   .header-profile small { display:none; }
-  .header-logout { min-height:24px; padding:0; font-size:10px; white-space:nowrap; }
-  .desktop-nav { order:3; display:flex; width:100%; gap:17px; overflow-x:auto; padding:2px 0 0; scrollbar-width:none; }
+  .header-logout { min-height:44px; padding:0 2px; font-size:14px; white-space:nowrap; }
+  .desktop-nav { order:3; display:flex; width:100%; gap:16px; overflow-x:auto; padding:2px 0 0; scrollbar-width:none; }
   .desktop-nav::-webkit-scrollbar { display:none; }
-  .desktop-nav button,.desktop-nav a { flex:none; font-size:11px; }
-  .site-header.is-compact .header-inner { min-height:0; padding:4px 0; gap:2px 8px; }
-  .site-header.is-compact .brand-logo { width:23px; height:23px; flex-basis:23px; }
-  .site-header.is-compact .brand-copy strong { font-size:11px; }
-  .site-header.is-compact .desktop-nav { display:flex; gap:15px; padding:1px 0 0; }
-  .site-header.is-compact .desktop-nav button,.site-header.is-compact .desktop-nav a { font-size:10px; }
-  .site-header.is-compact .header-profile { width:auto; }
+  .desktop-nav button,.desktop-nav a { flex:none; min-height:44px; font-size:14px; }
+  .site-header.is-compact .header-inner { min-height:0; padding:5px 0; gap:3px 8px; }
+  .site-header.is-compact .brand-logo { width:25px; height:25px; flex-basis:25px; }
+  .site-header.is-compact .brand-copy strong { font-size:13px; }
+  .site-header.is-compact .desktop-nav { display:flex; gap:14px; padding:1px 0 0; }
+  .site-header.is-compact .desktop-nav button,.site-header.is-compact .desktop-nav a { font-size:13px; }
+  .site-header.is-compact .header-profile { font-size:13px; }
+  .site-header.is-compact .header-logout { min-height:40px; font-size:13px; }
+  .site-header.is-compact .basket-button { min-height:40px; }
+
   .hero-inner { padding:12px 0 10px !important; }
   .hero-actions { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px !important; margin:0 !important; }
-  .hero-actions .primary-action,.hero-actions .hero-return,.hero-actions .qr-hero-button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; width:100%; min-width:0; min-height:60px !important; padding:4px 2px; border:0 !important; border-radius:0 !important; background:transparent !important; color:#fff !important; box-shadow:none !important; font-size:clamp(10px,3.3vw,13px) !important; line-height:1.2; white-space:nowrap; }
+  .hero-actions .primary-action,.hero-actions .hero-return,.hero-actions .qr-hero-button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; width:100%; min-width:0; min-height:68px !important; padding:5px 2px; border:0 !important; border-radius:0 !important; background:transparent !important; color:#fff !important; box-shadow:none !important; font-size:16px !important; line-height:1.25; white-space:nowrap; }
   .hero-actions .primary-action:hover,.hero-actions .hero-return:hover,.hero-actions .qr-hero-button:hover { background:rgb(255 255 255 / 7%) !important; }
-  .hero-menu-icon { display:block; width:26px; height:26px; flex:none; }
-  .hero-actions .text-action { grid-column:1 / -1; justify-self:end; min-height:24px; margin:0; padding:0; font-size:11px; }
+  .hero-menu-icon,.hero-actions > button > .hero-menu-icon { display:block !important; visibility:visible; width:34px; height:34px; flex:none; opacity:1; }
+  .qr-icon { width:34px; height:34px; }
+  .hero-actions .text-action { grid-column:1 / -1; justify-self:end; min-height:44px; margin:0; padding:0; color:#d5e8dc; font-size:14px; }
   .hero-watermark { display:none !important; }
-  .trust-bar { grid-template-columns:1fr !important; gap:0; width:calc(100% - 32px) !important; }
-  .trust-bar div,.trust-bar div:not(:first-child) { display:flex; flex-direction:column; min-width:0; min-height:0 !important; padding:7px 0 !important; border:0 !important; text-align:left; }
-  .trust-bar div + div { border-top:1px solid #396b50 !important; }
-  .trust-bar strong { font-size:12px; }
-  .trust-bar span { font-size:11px; line-height:1.35; }
-  .equipment-section { width:calc(100% - 32px) !important; padding-top:18px !important; }
-  .equipment-title-line { display:flex; align-items:baseline; gap:0; }
-  .equipment-title-line h2 { margin:0; font-size:21px; line-height:1.2; }
-  .section-heading { margin-bottom:8px; }
-  .result-summary { display:none !important; }
-  .search-panel { gap:6px !important; margin-bottom:7px; }
-  .search-box { min-height:40px; }
-  .preferred-date-filter { min-height:36px; padding:0 8px; font-size:11px; }
-  .preferred-date-filter input { min-height:32px; font-size:12px; }
-  .equipment-view-tools { margin:0 0 6px; }
+  .trust-bar { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:12px; width:calc(100% - 32px) !important; }
+  .trust-bar div,.trust-bar div:not(:first-child) { display:flex; flex-direction:column; min-width:0; min-height:0 !important; padding:9px 0 !important; border:0 !important; text-align:left; }
+  .trust-bar div + div { border-top:0 !important; }
+  .trust-bar strong { font-size:14px; line-height:1.4; }
+  .trust-bar span { margin-top:3px; font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
+
+  .equipment-section { width:calc(100% - 32px) !important; padding-top:18px !important; padding-bottom:28px !important; }
+  .equipment-section .section-heading { margin:0 0 10px; }
+  .equipment-title-line h2 { font-size:22px; }
+  .search-panel { grid-template-columns:minmax(0,1fr); gap:8px !important; margin-bottom:9px; }
+  .search-box { min-height:46px; }
+  .search-box input { min-height:46px; font-size:16px; }
+  .preferred-date-filter { min-height:44px; padding:0 10px; font-size:14px; }
+  .preferred-date-filter input { min-height:40px; font-size:16px; }
+  .equipment-view-tools { margin:0 0 8px; }
   .equipment-view-tools > span,.equipment-view-tools button > span { display:none; }
-  .equipment-view-tools button { display:grid; place-items:center; width:36px; min-width:36px; min-height:34px; padding:0; font-size:0; }
-  .equipment-view-tools button svg { display:block; }
-  .category-filters { margin:0 0 7px; padding-bottom:2px; }
-  .equipment-section > .equipment-grid:not(.list-view) { gap:7px; }
+  .equipment-view-tools button { display:grid; place-items:center; width:44px; min-width:44px; min-height:44px; padding:0; font-size:0; }
+  .equipment-view-tools button svg { display:block; width:20px; height:20px; }
+  .category-filters { gap:7px; margin:0 0 9px; padding-bottom:2px; }
+  .filter-button { min-height:44px; padding:0 13px; font-size:14px; }
+  .equipment-section > .equipment-grid:not(.list-view) { gap:9px; }
   .equipment-grid:not(.list-view) .equipment-card { border:1px solid #e1e7e2; border-radius:5px; box-shadow:none; }
-  .equipment-grid:not(.list-view) .card-visual { height:84px; flex-basis:84px; }
+  .equipment-grid:not(.list-view) .card-visual { height:100px; flex-basis:100px; }
   .equipment-grid:not(.list-view) .equipment-photo { inset:7px; width:calc(100% - 14px); height:calc(100% - 14px); }
-  .equipment-grid:not(.list-view) .card-body { padding:7px; }
-  .equipment-grid:not(.list-view) .card-body h3 { margin:2px 0 1px; font-size:12px; line-height:1.3; }
-  .equipment-grid:not(.list-view) .model-spec { font-size:9px; }
-  .equipment-grid:not(.list-view) .card-review-row { min-height:15px; margin:1px 0; }
-  .equipment-grid:not(.list-view) .card-meta { padding:3px 0; }
-  .equipment-grid:not(.list-view) .card-rent-button { min-height:29px; }
+  .equipment-grid:not(.list-view) .card-body { padding:9px; }
+  .equipment-grid:not(.list-view) .card-body h3 { min-height:0; margin:3px 0 2px; font-size:15px; line-height:1.35; }
+  .equipment-grid:not(.list-view) .model-spec { font-size:13px; line-height:1.4; }
+  .equipment-grid:not(.list-view) .card-review-row { min-height:24px; margin:2px 0; }
+  .equipment-section .card-review-row .review-card-action { min-height:32px; font-size:13px; }
+  .equipment-grid:not(.list-view) .card-meta { padding:5px 0; font-size:13px; }
+  .equipment-grid:not(.list-view) .card-rent-button { min-height:44px; font-size:14px; }
   .equipment-grid.list-view { width:100%; margin:0 !important; padding:0 !important; }
   .equipment-table-wrap { overflow:visible; border:0; border-radius:0; background:transparent; }
   .equipment-table { width:100%; min-width:0; table-layout:fixed; border-collapse:collapse; }
   .equipment-table thead { display:none; }
   .equipment-table tbody { display:block; }
-  .equipment-table tr { display:grid; grid-template-columns:42px minmax(0,1fr) auto; grid-template-rows:auto auto; align-items:center; gap:2px 8px; padding:7px 0; border-bottom:1px solid #e3e8e4; }
-  .equipment-table td { min-width:0; padding:0; border:0; font-size:10px; }
+  .equipment-table tr { display:grid; grid-template-columns:50px minmax(0,1fr) auto; grid-template-rows:auto auto; align-items:center; gap:3px 9px; padding:9px 0; border-bottom:1px solid #e3e8e4; }
+  .equipment-table td { min-width:0; padding:0; border:0; font-size:13px; }
   .equipment-table .list-photo-cell { grid-column:1; grid-row:1 / span 2; align-self:center; }
-  .equipment-list-photo { display:block; width:40px; height:38px; object-fit:contain; }
+  .equipment-list-photo { display:block; width:48px; height:46px; object-fit:contain; }
   .equipment-table .list-name-cell { grid-column:2; grid-row:1; overflow:hidden; }
-  .equipment-table .list-name-cell .model-category { margin-bottom:1px; color:#657269; font-size:9px; line-height:1.2; }
-  .equipment-table .list-name-cell strong { overflow:hidden; font-size:12px; line-height:1.28; text-overflow:ellipsis; white-space:nowrap; }
-  .equipment-table .list-name-cell small { overflow:hidden; margin-top:1px; font-size:9px; line-height:1.2; text-overflow:ellipsis; white-space:nowrap; }
+  .equipment-table .list-name-cell .model-category { margin-bottom:2px; color:#657269; font-size:13px; line-height:1.3; }
+  .equipment-table .list-name-cell strong { overflow:hidden; font-size:15px; line-height:1.35; text-overflow:ellipsis; white-space:nowrap; }
+  .equipment-table .list-name-cell small { overflow:hidden; margin-top:2px; font-size:13px; line-height:1.3; text-overflow:ellipsis; white-space:nowrap; }
   .equipment-table .list-stock-cell { grid-column:3; grid-row:1; justify-self:end; }
-  .equipment-table .list-stock-cell .stock-badge { position:static; max-width:105px; padding:3px 5px; font-size:9px !important; white-space:nowrap; }
+  .equipment-table .list-stock-cell .stock-badge { position:static; max-width:105px; padding:4px 6px; font-size:13px !important; white-space:nowrap; }
   .equipment-table .list-actions-cell { grid-column:2 / 4; grid-row:2; display:flex; justify-content:flex-end; align-items:center; gap:5px; }
-  .equipment-table .list-actions-cell button { min-height:26px; padding:0 7px; font-size:10px; }
-  .equipment-table .list-actions-cell .list-rent-button { min-height:27px; }
-  .rental-summary-strip { gap:5px; margin-bottom:8px; }
-  .rental-summary-strip button { min-height:49px; padding:5px 4px; }
-  .rental-summary-strip button span { font-size:9px; }
-  .rental-summary-strip button strong { font-size:15px; }
-  .rental-view-toolbar { gap:7px; margin:7px 0; }
-  .rental-request-list { gap:6px; }
-  .rental-request-heading { align-items:center; gap:5px; padding:7px 8px; }
-  .rental-request-heading>strong { font-size:11px; white-space:nowrap; }
-  .rental-request-heading>strong span { font-size:10px; }
-  .rental-request-summary-meta { max-width:68%; font-size:9px; }
-  .rental-request-summary-meta em { max-width:100%; font-size:9px; }
-  .rental-request-meta { gap:5px; padding:6px 8px; }
-  .rental-request-meta span small { font-size:9px; }
-  .rental-request-meta span strong { font-size:10px; }
-  .rental-equipment-row { grid-template-columns:36px minmax(0,1fr) auto; gap:5px 7px; padding:7px 8px; }
-  .rental-equipment-thumb { width:34px; height:34px; }
-  .rental-equipment-copy strong { font-size:11px; }
-  .rental-equipment-copy span { font-size:9px; }
-  .rental-equipment-state { gap:3px; }
-  .rental-equipment-actions { grid-column:2 / -1; justify-content:flex-end; gap:4px; }
-  .rental-equipment-actions button { min-height:26px; padding:0 6px; font-size:9px; }
-  .detail-dialog[open] { display:flex; flex-direction:column; width:calc(100vw - 16px); height:min(92dvh,900px) !important; max-height:calc(100dvh - 12px - env(safe-area-inset-top)); margin:auto; padding:0; overflow:hidden; overscroll-behavior:contain; }
-  .detail-dialog-header { position:relative; z-index:6; display:flex; flex:0 0 auto; align-items:center; justify-content:space-between; gap:10px; min-height:58px; padding:8px 48px 8px 13px; border-bottom:1px solid #e1e7e2; background:#fff; }
-  .detail-dialog-header[hidden] { display:none !important; }
-  .detail-dialog-header .section-kicker { margin:0; font-size:9px; }
-  .detail-dialog-header h2 { margin:1px 0 0; font-size:16px; line-height:1.25; }
-  .detail-dialog-header .close-detail { position:absolute; top:8px; right:8px; width:34px; height:34px; min-height:34px; border:1px solid #dce4de; border-radius:4px; box-shadow:none; }
-  #detailContent { flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
-  .detail-dialog .detail-layout { display:flex; min-height:0; flex-direction:column; }
-  .detail-dialog .detail-left-column { order:0; width:100%; padding:9px 12px 0; }
-  .detail-dialog .detail-visual { height:132px; flex:0 0 132px; }
-  .detail-dialog .detail-left-info { padding-top:6px; }
-  .detail-dialog .detail-left-info>h3,.detail-dialog .detail-components h3 { margin-bottom:3px; font-size:12px; }
-  .detail-dialog .detail-left-info .detail-description,.detail-dialog .detail-components li { font-size:10px; line-height:1.4; }
-  .detail-dialog .detail-components { padding-top:5px !important; }
-  .detail-dialog .detail-pane { order:1; width:100%; padding:8px 12px 14px !important; }
-  .detail-dialog .detail-date-section { padding:5px 0 8px; }
-  .detail-dialog .detail-pane .detail-section h3 { margin:0 0 4px; font-size:12px; }
-  .detail-dialog .detail-pane .date-fields { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
-  .detail-dialog .detail-pane .date-trigger { min-height:37px; padding:6px; font-size:12px; }
-  .detail-dialog .model-unit-field { margin:7px 0; }
-  .detail-dialog .model-unit-field label,.detail-dialog .model-quantity-field label { font-size:10px; }
-  .detail-dialog .model-unit-field select,.detail-dialog .model-quantity-field select { min-height:36px; font-size:12px; }
-  .detail-dialog .model-unit-field small,.detail-dialog .model-quantity-field small { margin-top:2px; font-size:9px; }
-  .detail-dialog .detail-facts { gap:4px; margin:7px 0; }
-  .detail-dialog .detail-facts .fact { padding:5px 7px; }
-  .detail-dialog .detail-facts .fact span { font-size:9px; }
-  .detail-dialog .detail-facts .fact strong { font-size:10px; }
-  .detail-dialog .detail-dialog-footer { position:relative; z-index:7; flex:0 0 auto; width:100%; margin:0; padding:7px 10px calc(7px + env(safe-area-inset-bottom)); border-top:1px solid #e1e7e2; background:#fff; }
-  .detail-dialog .detail-dialog-footer .detail-submit { min-height:42px; font-size:13px; }
-  .hero-actions { scroll-margin-top:70px; }
-  .mobile-sticky-actions { gap:6px; padding:5px 12px calc(5px + env(safe-area-inset-bottom)); }
-  .mobile-sticky-actions button { min-height:40px; border-radius:5px; font-size:13px; }
+  .equipment-table .list-actions-cell button { min-height:44px; padding:0 9px; font-size:14px; }
+
+  /* Student rental dialog: compact status strip, readable request summaries. */
+  .rentals-modal[open] { position:fixed !important; inset:0 !important; display:flex; flex-direction:column; box-sizing:border-box; width:100vw !important; height:100vh !important; height:100dvh !important; max-width:none !important; max-height:100dvh !important; margin:0 !important; padding:env(safe-area-inset-top) 0 0; border:0 !important; border-radius:0 !important; overflow:hidden; }
+  .rentals-modal > .dialog-header { min-height:52px; padding:4px 14px; }
+  .rentals-modal > .dialog-header h2 { font-size:22px; }
+  .rentals-modal > .dialog-header .icon-button { width:44px; height:44px; min-height:44px; }
+  .rentals-modal > #rentalsDialogBody { flex:1 1 auto; min-height:0; padding:0 0 calc(16px + env(safe-area-inset-bottom)); overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+  .rentals-modal .rentals-section { width:100%; box-sizing:border-box; margin:0; padding:10px 14px 20px; }
+  .rental-summary-strip { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; margin:0 0 8px; }
+  .rental-summary-strip button { display:grid; align-content:center; justify-items:center; gap:2px; min-width:0; min-height:62px; padding:4px 2px; border:0; border-radius:0; border-bottom:1px solid #dfe7e1; background:transparent; text-align:center; }
+  .rental-summary-strip button span { max-width:100%; color:#536157; font-size:14px; line-height:1.25; white-space:normal; }
+  .rental-summary-strip button strong { color:#00462a; font-size:24px; line-height:1.1; }
+  .rental-summary-strip strong small { margin-left:2px; font-size:13px; font-weight:500; }
+  .rental-view-toolbar { display:flex; align-items:center; justify-content:space-between; gap:6px; margin:0 0 8px; }
+  .rental-view-tabs { display:flex; gap:4px; min-width:0; }
+  .rental-view-tabs button { min-height:44px; padding:0 8px; font-size:16px; white-space:nowrap; }
+  .rental-view-tabs button span { margin-left:3px; font-size:13px; }
+  .rental-view-toolbar select { min-width:110px; max-width:42vw; min-height:44px; padding:0 25px 0 8px; font-size:14px; }
+  .rental-group-heading { display:none !important; }
+  .rental-request-list { display:grid; gap:8px; }
+  .rental-request-card { border:1px solid #dfe6e0; border-radius:4px; background:#fff; }
+  .rental-request-heading { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) 18px; align-items:center; gap:6px; min-height:54px; padding:7px 10px; border:0; }
+  .rental-request-heading > strong { min-width:0; color:#29382d; font-size:17px; line-height:1.3; }
+  .rental-request-heading > strong span { display:block; margin:1px 0 0; color:#69756c; font-size:13px; font-weight:500; }
+  .rental-request-summary-meta { max-width:none; justify-items:end; color:#58665c; font-size:14px; line-height:1.35; text-align:right; }
+  .rental-request-summary-meta > span { overflow-wrap:anywhere; }
+  .rental-request-summary-meta small { color:#69756c; font-size:13px; }
+  .rental-request-summary-meta em { color:#315c40; font-size:14px; font-style:normal; }
+  .rental-request-heading::after { color:#66746a; content:'⌄'; font-size:20px; line-height:1; transition:transform .15s ease; }
+  .rental-request-card[open] > .rental-request-heading::after { transform:rotate(180deg); }
+  .rental-request-meta { grid-template-columns:1fr; gap:6px; padding:8px 10px; border-top:1px solid #edf0ed; background:#fff; }
+  .rental-request-meta > span { display:grid; grid-template-columns:76px minmax(0,1fr); align-items:start; gap:8px; }
+  .rental-request-meta small { color:#707d73; font-size:13px; }
+  .rental-request-meta strong { color:#35443a; font-size:14px; line-height:1.45; overflow-wrap:anywhere; }
+  .rental-equipment-row { display:grid; grid-template-columns:60px minmax(0,1fr) auto; align-items:center; gap:6px 9px; padding:8px 10px; }
+  .rental-equipment-thumb { grid-row:1 / span 2; width:60px; height:60px; padding:3px; }
+  .rental-equipment-copy { gap:2px; }
+  .rental-equipment-copy strong { color:#2d3830; font-size:16px; line-height:1.35; white-space:normal; }
+  .rental-equipment-copy span { color:#68756c; font-size:13px; line-height:1.35; white-space:normal; }
+  .rental-equipment-state { grid-column:3; grid-row:1; justify-items:end; }
+  .rental-equipment-state .status-chip { padding:4px 7px; font-size:13px; }
+  .rental-equipment-state .rental-countdown { font-size:13px; }
+  .rental-equipment-actions { grid-column:2 / -1; justify-content:flex-start; flex-wrap:wrap; gap:5px; }
+  .rental-equipment-actions button { min-height:44px; padding:0 10px; font-size:14px; }
+  .rental-equipment-actions .rental-cancel-button { min-height:44px; font-size:14px; }
+  .rental-request-footer { align-items:center; gap:8px; padding:7px 10px; }
+  .rental-request-footer > span { color:#69756c; font-size:13px; line-height:1.45; }
+  .rental-request-footer .rental-cancel-button { min-height:44px; padding:0 10px; font-size:14px; }
+  .rental-pickup-button,.request-pickup-button { min-height:44px; margin:0 10px 8px; font-size:14px; }
+  .rentals-modal .bulk-return-button { min-height:44px; margin:0 0 8px auto; font-size:14px; }
+
+  /* Edge-to-edge equipment detail; only the content region scrolls. */
+  dialog button.icon-button { display:grid; place-items:center; width:44px; height:44px; min-height:44px; padding:0; border:0 !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important; color:#344b3a; font-size:30px; font-weight:400; line-height:1; }
+  .detail-dialog[open] { position:fixed !important; inset:0 !important; display:flex; flex-direction:column; box-sizing:border-box; width:100vw !important; height:100vh !important; height:100dvh !important; max-width:none !important; max-height:100dvh !important; margin:0 !important; padding:env(safe-area-inset-top) 0 0; border:0 !important; border-radius:0 !important; overflow:hidden; overscroll-behavior:contain; }
+  .detail-dialog-header { position:relative; z-index:6; display:flex; flex:0 0 auto; align-items:center; min-height:64px; padding:7px 56px 7px 16px; border-bottom:1px solid #e1e7e2; background:#fff; }
+  .detail-dialog-header .section-kicker { margin:0; font-size:14px; line-height:1.4; }
+  .detail-dialog-header h2 { margin:1px 0 0; font-size:22px; line-height:1.3; }
+  .detail-dialog-header .close-detail { position:absolute; top:8px; right:8px; width:44px; height:44px; }
+  #detailContent { display:flex; flex:1 1 auto; min-height:0; flex-direction:column; overflow:hidden; }
+  .detail-dialog .detail-layout { display:flex; flex:1 1 auto; min-height:0; flex-direction:column; overflow:hidden; }
+  .detail-dialog .detail-left-column { order:0; width:100%; box-sizing:border-box; flex:0 0 auto; padding:10px 16px 0; }
+  .detail-dialog .detail-visual { width:100%; height:205px; flex:0 0 205px; min-height:0 !important; border-radius:4px; }
+  .detail-dialog .detail-photo { padding:4px !important; object-fit:contain; }
+  .detail-dialog .detail-left-info { padding:8px 0 0; }
+  .detail-dialog .detail-left-info > h3,.detail-dialog .detail-components h3 { margin:0 0 4px; font-size:18px; font-weight:650; }
+  .detail-dialog .detail-left-info .detail-description,.detail-dialog .detail-components li { color:#46554a; font-size:16px; line-height:1.55; }
+  .detail-dialog .detail-components { padding:8px 0 0 !important; }
+  .detail-dialog .detail-components ul { display:flex; flex-wrap:wrap; gap:3px 12px; padding:0; list-style:none; }
+  .detail-dialog .detail-components li { padding:0; background:transparent; }
+  .detail-dialog .detail-pane { order:1; width:100%; box-sizing:border-box; flex:1 1 auto; min-height:0; padding:8px 16px 20px !important; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+  .detail-dialog .detail-pane .dialog-topline { position:relative; top:auto; padding:0 50px 4px 0; }
+  .detail-dialog .detail-pane .section-kicker { font-size:14px; }
+  .detail-dialog .detail-pane h2 { font-size:22px; }
+  .detail-dialog .detail-pane .detail-section { padding:9px 0; }
+  .detail-dialog .detail-pane .detail-section h3,.detail-dialog .detail-pane .detail-date-section > h3 { margin:0 0 6px; font-size:18px; font-weight:650; }
+  .detail-dialog .detail-pane .date-fields { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .detail-dialog .detail-pane .field label,.detail-dialog .model-unit-field label,.detail-dialog .model-quantity-field label { font-size:16px; line-height:1.4; }
+  .detail-dialog .detail-pane .date-trigger { min-width:0; min-height:48px; padding:9px 10px; font-size:16px; }
+  .detail-dialog .date-calendar { padding:10px; }
+  .detail-dialog .calendar-weekday,.detail-dialog .calendar-day { min-height:40px; font-size:14px; }
+  .detail-dialog .model-unit-field,.detail-dialog .model-quantity-field { margin:8px 0; }
+  .detail-dialog .model-unit-field select,.detail-dialog .model-quantity-field select { box-sizing:border-box; width:100%; min-height:48px; padding:8px 10px; font-size:16px; }
+  .detail-dialog .model-unit-field small,.detail-dialog .model-quantity-field small,.detail-dialog .date-availability-note,.detail-dialog .holiday-note { display:block; margin-top:4px; font-size:14px; line-height:1.55; }
+  .detail-dialog .detail-facts { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin:8px 0; }
+  .detail-dialog .detail-facts .fact { min-width:0; padding:7px; }
+  .detail-dialog .detail-facts .fact span { font-size:13px; }
+  .detail-dialog .detail-facts .fact strong { font-size:14px; overflow-wrap:anywhere; }
+  .detail-dialog .detail-dialog-footer { position:relative; z-index:7; display:flex; flex:0 0 auto; width:100%; margin:0; padding:8px 14px calc(8px + env(safe-area-inset-bottom)); border-top:1px solid #e1e7e2; background:#fff; }
+  .detail-dialog .detail-dialog-footer .detail-submit { min-height:48px; font-size:16px; }
+
+  .dialog-header .icon-button { min-width:44px; }
+  .mobile-sticky-actions { gap:6px; padding:6px 12px calc(6px + env(safe-area-inset-bottom)); }
+  .mobile-sticky-actions button { min-height:46px; border-radius:5px; font-size:15px; }
   .mobile-sticky-actions[hidden] { display:none !important; }
 }
-@media(max-width:370px) {
+@media(max-width:360px) {
   .header-inner,.equipment-section { width:calc(100% - 28px) !important; }
-  .brand { flex-basis:145px; }
-  .brand-copy strong { font-size:11px; }
-  .basket-button { padding:0 6px; font-size:10px; }
-  .desktop-nav { gap:13px; }
-  .equipment-table tr { grid-template-columns:36px minmax(0,1fr) auto; gap:2px 6px; }
-  .equipment-list-photo { width:34px; height:34px; }
-  .equipment-table .list-stock-cell .stock-badge { max-width:87px; font-size:8px !important; }
-  .equipment-table .list-actions-cell { gap:3px; }
-  .equipment-table .list-actions-cell button { padding:0 5px; font-size:9px; }
-  .hero h1 { font-size:22px !important; }
+  .desktop-nav { gap:12px; }
+  .hero-actions { gap:4px !important; }
+  .hero-actions .primary-action,.hero-actions .hero-return,.hero-actions .qr-hero-button { font-size:15px !important; }
+  .hero-menu-icon,.hero-actions > button > .hero-menu-icon { width:32px; height:32px; }
+  .rental-summary-strip button span { font-size:13px; }
+  .rental-request-heading { grid-template-columns:minmax(0,1fr) minmax(0,1.05fr) 16px; gap:4px; padding-right:7px; padding-left:7px; }
+  .rental-request-heading > strong { font-size:16px; }
+  .rental-request-summary-meta,.rental-request-summary-meta em { font-size:13px; }
+  .detail-dialog .detail-left-column { padding-right:12px; padding-left:12px; }
+  .detail-dialog .detail-visual { height:176px; flex-basis:176px; }
+  .detail-dialog .detail-pane { padding-right:12px !important; padding-left:12px !important; }
 }
