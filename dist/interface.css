@@ -232,6 +232,7 @@
   .operator-wish-row strong { font-size: 15px; font-weight: 650; }
   .operator-wish-row span, .operator-wish-row time { color: #68776d; font-size: 13px; }
   .confirm-dialog { width: min(540px, calc(100% - 32px)); }
+  #rentalConfirmDialog .close-confirm, #confirmRentalButton { position: relative; z-index: 2; pointer-events: auto; touch-action: manipulation; }
   .confirm-equipment-list { display: grid; gap: 10px; max-height: min(40vh, 320px); overflow: auto; margin: 16px 0 20px; }
   .confirm-equipment-row { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; gap: 12px; padding: 10px; border: 1px solid #e1e8e2; border-radius: 7px; background: #fbfcfb; }
   .confirm-equipment-row img { width: 62px; height: 58px; object-fit: contain; padding: 3px; border-radius: 4px; background: #f1f5f2; mix-blend-mode: multiply; }

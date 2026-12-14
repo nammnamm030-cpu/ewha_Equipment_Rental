@@ -1736,15 +1736,25 @@ document.querySelector("#authModeToggle")?.addEventListener("click", () => {
   authMode = authMode === "login" ? "signup" : "login";
   openStudentCheck(document.querySelector("#authDialog")?.dataset.next || "basket");
 });
-document.querySelector("#rentalConfirmDialog")?.addEventListener("click", async (event) => {
-  if (event.target.closest(".close-confirm")) { returnToBasketFromConfirmation(); return; }
-  if (event.target.closest("#confirmRentalButton") && pendingApplicationForm) {
-    const form = pendingApplicationForm;
+document.querySelectorAll("#rentalConfirmDialog .close-confirm").forEach((button) => {
+  button.addEventListener("click", (event) => {
+    event.preventDefault();
     pendingApplicationForm = null;
-    form.dataset.confirmed = "true";
     returnToBasketFromConfirmation();
-    await submitApplication({ preventDefault() {}, currentTarget: form });
+  });
+});
+document.querySelector("#confirmRentalButton")?.addEventListener("click", async (event) => {
+  event.preventDefault();
+  const form = pendingApplicationForm;
+  if (!form) {
+    returnToBasketFromConfirmation();
+    showToast("신청 정보를 다시 확인해주세요.", { centered: true });
+    return;
   }
+  pendingApplicationForm = null;
+  form.dataset.confirmed = "true";
+  returnToBasketFromConfirmation();
+  await submitApplication({ preventDefault() {}, currentTarget: form });
 });
 elements.rentalConfirmDialog?.addEventListener("cancel", (event) => { event.preventDefault(); returnToBasketFromConfirmation(); });
 document.querySelector("#extensionForm")?.addEventListener("submit", submitExtensionRequest);
@@ -1788,11 +1798,11 @@ elements.qrDialog.addEventListener("close", () => { if (qrScanner?.isScanning) {
 [elements.detailDialog, elements.equipmentPickerDialog, elements.basketDialog, elements.returnDialog, elements.authDialog, elements.operatorDialog, elements.qrDialog, elements.rentalConfirmDialog, elements.extensionDialog, document.querySelector("#wishDialog"), document.querySelector("#guideDialog"), document.querySelector("#rentalsDialog")].filter(Boolean).forEach((dialog) => {
   dialog.addEventListener("close", syncModalScroll);
   dialog.addEventListener("click", (event) => {
+    if (dialog === elements.rentalConfirmDialog) return;
     const rect = dialog.getBoundingClientRect();
     const outside = event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
     if (outside) {
       if (dialog === elements.detailDialog) closeDetailAndReturn();
-      else if (dialog === elements.rentalConfirmDialog) returnToBasketFromConfirmation();
       else closeDialog(dialog);
     }
   });
