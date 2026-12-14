@@ -157,7 +157,7 @@ const elements = {
   grid: document.querySelector("#equipmentGrid"), filters: document.querySelector("#categoryFilters"),
   search: document.querySelector("#searchInput"), available: document.querySelector("#availableOnly"),
   result: document.querySelector("#resultSummary"), empty: document.querySelector("#emptyState"),
-  detailDialog: document.querySelector("#detailDialog"), detailContent: document.querySelector("#detailContent"), equipmentPickerDialog: document.querySelector("#equipmentPickerDialog"), equipmentPickerGrid: document.querySelector("#equipmentPickerGrid"),
+  detailDialog: document.querySelector("#detailDialog"), detailContent: document.querySelector("#detailContent"), detailFooter: document.querySelector("#detailDialogFooter"), equipmentPickerDialog: document.querySelector("#equipmentPickerDialog"), equipmentPickerGrid: document.querySelector("#equipmentPickerGrid"),
   equipmentPickerSearch: document.querySelector("#equipmentPickerSearch"), equipmentPickerCategories: document.querySelector("#equipmentPickerCategories"), headerProfile: document.querySelector("#headerProfile"),
   basketDialog: document.querySelector("#basketDialog"), basketBody: document.querySelector("#basketBody"),
   returnDialog: document.querySelector("#returnDialog"), returnBody: document.querySelector("#returnBody"),
@@ -431,6 +431,26 @@ function openDetail(id) {
           <button class="icon-button close-detail" type="button" aria-label="상세 창 닫기">×</button>
         </div>
         <p class="detail-description">${item.description}</p>
+        <form id="dateForm" novalidate>
+          <div class="detail-section">
+            <h3>대여 기간</h3>
+            <div class="date-fields">
+              <div class="field"><label for="startDate">대여일</label><input id="startDate" name="startDate" type="date" value="${selectedStart}" min="${min}" max="${max}" required /></div>
+              <div class="field"><label for="endDate">반납일</label><input id="endDate" name="endDate" type="date" value="${defaultEnd}" min="${min}" max="${max}" required /></div>
+            </div>
+            <p class="holiday-note">공휴일은 대여할 수 없어요. <span class="holiday-list">${Object.entries(getHolidayMap()).filter(([date]) => date >= min && date <= max).map(([date, name]) => `${date} ${name}`).join(" · ") || "등록된 공휴일 없음"}</span></p>
+            <button class="holiday-admin-button" type="button">관리자 휴일 설정</button>
+            <p class="form-error" id="dateError" role="alert"></p>
+          </div>
+        </form>
+        <div class="detail-facts">
+          <div class="fact"><span>현재 재고</span><strong>${item.stock}개 / 총 ${item.total}개</strong></div>
+          <div class="fact"><span>최대 대여</span><strong>${item.maxDays}일</strong></div>
+          <div class="fact"><span>수령 장소</span><strong>${item.location}</strong></div>
+          <div class="fact"><span>보증 방식</span><strong>${item.deposit}</strong></div>
+        </div>
+        <div class="detail-section"><h3>구성품</h3><ul>${item.components.map((part) => `<li>${part}</li>`).join("")}</ul></div>
+        <div class="detail-section"><h3>사용 전 확인</h3><div class="caution"><span aria-hidden="true">⚠</span><span>${item.caution}</span></div></div>
         ${canViewReviews ? `<section class="equipment-reviews" data-review-asset="${escapeHtml(item.assetNo || item.id)}">
           <div class="review-heading"><div><p class="section-kicker">STUDENT REVIEWS</p><h3>학생 리뷰와 촬영 예시</h3><p>학생들의 사용 경험과 장비별 촬영 예시를 확인해보세요.</p></div></div>
           <div class="review-scoreboard" data-review-summary><strong class="review-score" data-review-score>—</strong><div class="review-score-copy"><span class="review-stars" data-review-stars>☆☆☆☆☆</span><strong data-review-count>아직 등록된 리뷰가 없어요</strong></div></div>
@@ -448,29 +468,10 @@ function openDetail(id) {
             </form>
           </details>
         </section>` : ""}
-        <div class="detail-facts">
-          <div class="fact"><span>현재 재고</span><strong>${item.stock}개 / 총 ${item.total}개</strong></div>
-          <div class="fact"><span>최대 대여</span><strong>${item.maxDays}일</strong></div>
-          <div class="fact"><span>수령 장소</span><strong>${item.location}</strong></div>
-          <div class="fact"><span>보증 방식</span><strong>${item.deposit}</strong></div>
-        </div>
-        <div class="detail-section"><h3>구성품</h3><ul>${item.components.map((part) => `<li>${part}</li>`).join("")}</ul></div>
-        <div class="detail-section"><h3>사용 전 확인</h3><div class="caution"><span aria-hidden="true">⚠</span><span>${item.caution}</span></div></div>
-        <form id="dateForm" novalidate>
-          <div class="detail-section">
-            <h3>대여 기간</h3>
-            <div class="date-fields">
-              <div class="field"><label for="startDate">대여일</label><input id="startDate" name="startDate" type="date" value="${selectedStart}" min="${min}" max="${max}" required /></div>
-              <div class="field"><label for="endDate">반납일</label><input id="endDate" name="endDate" type="date" value="${defaultEnd}" min="${min}" max="${max}" required /></div>
-            </div>
-            <p class="holiday-note">공휴일은 대여할 수 없어요. <span class="holiday-list">${Object.entries(getHolidayMap()).filter(([date]) => date >= min && date <= max).map(([date, name]) => `${date} ${name}`).join(" · ") || "등록된 공휴일 없음"}</span></p>
-            <button class="holiday-admin-button" type="button">관리자 휴일 설정</button>
-            <p class="form-error" id="dateError" role="alert"></p>
-          </div>
-          <button class="primary-button detail-submit${cartSchedule ? " is-added" : ""}" type="submit" ${canRequest ? "" : "disabled"}>${item.stock === 0 && item.category === "카메라" ? (cartSchedule ? "예약 일정 수정" : "카메라 예약 신청") : item.stock === 0 ? t("unavailable") : cartSchedule ? "대여 일정 수정" : "장바구니에 추가"}</button>
-        </form>
       </div>
     </div>`;
+  elements.detailFooter.innerHTML = `<button class="primary-button detail-submit${cartSchedule ? " is-added" : ""}" type="submit" form="dateForm" ${canRequest ? "" : "disabled"}>${item.stock === 0 && item.category === "카메라" ? (cartSchedule ? "예약 일정 수정" : "카메라 예약 신청") : item.stock === 0 ? t("unavailable") : cartSchedule ? "대여 일정 수정" : "장바구니에 추가"}</button>`;
+  elements.detailFooter.hidden = false;
   const form = elements.detailContent.querySelector("#dateForm");
   const startInput = form.elements.startDate;
   const endInput = form.elements.endDate;
@@ -1355,6 +1356,7 @@ function submitExtensionRequest(event) {
 
 function renderRentals() {
   const profile = readStudentProfile();
+  document.body.classList.toggle("student-authenticated", Boolean(profile));
   document.querySelectorAll("#rentButton, #mobileRentButton").forEach((button) => { button.textContent = profile ? "대여하기" : "대여하기 (로그인)"; });
   if (elements.profileSummary) {
     elements.profileSummary.hidden = !profile;
@@ -1434,7 +1436,7 @@ function printRental(id) {
 
 function openDialog(dialog) {
   if (!dialog.open) dialog.showModal();
-  document.body.classList.add("modal-open");
+  syncModalScroll();
 }
 
 function copySectionIntoModal(sectionSelector, target) {
@@ -1507,7 +1509,25 @@ function closeDialog(dialog) {
   syncModalScroll();
 }
 
-function syncModalScroll() { document.body.classList.toggle("modal-open", Boolean(document.querySelector("dialog[open]"))); }
+let lockedModalScrollY = 0;
+function syncModalScroll() {
+  const hasOpenDialog = Boolean(document.querySelector("dialog[open]"));
+  if (hasOpenDialog && !document.body.classList.contains("modal-open")) {
+    lockedModalScrollY = window.scrollY;
+    document.body.style.position = "fixed";
+    document.body.style.top = `-${lockedModalScrollY}px`;
+    document.body.style.left = "0";
+    document.body.style.width = "100%";
+    document.body.classList.add("modal-open");
+  } else if (!hasOpenDialog && document.body.classList.contains("modal-open")) {
+    document.body.classList.remove("modal-open");
+    document.body.style.position = "";
+    document.body.style.top = "";
+    document.body.style.left = "";
+    document.body.style.width = "";
+    window.scrollTo(0, lockedModalScrollY);
+  }
+}
 
 elements.filters.addEventListener("click", (event) => {
   const button = event.target.closest("[data-category]");
