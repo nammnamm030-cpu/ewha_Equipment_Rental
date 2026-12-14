@@ -128,7 +128,8 @@ const state = {
   theme: localStorage.getItem(themeKey) === "dark" ? "dark" : "light",
   operatorWishes: null,
   operatorWishesError: "",
-  adminVerified: false
+  adminVerified: false,
+  adminProfile: null
 };
 let returnHistory = [];
 let returnProfile = null;
@@ -1206,7 +1207,7 @@ async function renderAdminQrInspection(item, profile) {
   const stateText = asset?.status || item.status || (item.stock > 0 ? "대여 가능" : "대여 중");
   const matchRows = matches.map((rental, index) => {
     const kind = rental.checkedOutAt ? "return" : "checkout";
-    const label = kind === "return" ? "반납 완료 처리" : "수령 완료 처리";
+    const label = kind === "return" ? "반납 완료 처리" : "수령 확인";
     const state = kind === "return" ? (rental.returnRequestedAt ? "반납 대기" : "대여 중") : "수령 대기";
     return `<article class="qr-admin-rental"><div><strong>${escapeHtml(rental.requesterName || "-")}</strong><small>${escapeHtml(rental.studentNumber || "-")} · ${escapeHtml(rental.requesterEmail || "-")}</small><small>${escapeHtml(rental.startDate || "-")} ~ ${escapeHtml(rental.endDate || "-")} · ${state}</small></div><button class="primary-button" type="button" data-admin-qr-process="${index}" data-kind="${kind}" data-request="${escapeHtml(rental.remoteRequestId || "")}">${label}</button></article>`;
   }).join("");
@@ -1269,7 +1270,17 @@ async function renderQrResult(item) {
   }
   const adminProfile = await getAdminQrProfile();
   if (adminProfile) {
+    state.adminVerified = true;
+    state.adminProfile = adminProfile;
     await renderAdminQrInspection(item, adminProfile);
+    return;
+  }
+  if (qrAdminOperation && state.adminVerified && state.adminProfile) {
+    await renderAdminQrInspection(item, state.adminProfile);
+    return;
+  }
+  if (qrAdminOperation) {
+    elements.qrResult.innerHTML = `<p class="form-error">관리자 로그인 확인이 만료되었습니다. 관리자 계정으로 다시 로그인한 뒤 QR 수령을 진행해주세요.</p>`;
     return;
   }
   if (qrAutoAdd) {
@@ -1389,6 +1400,7 @@ async function scanQrPhoto(event) {
 
 async function openOperatorDashboard(profile) {
   state.adminVerified = false;
+  state.adminProfile = null;
   if (!new URLSearchParams(window.location.search).has("admin")) {
     window.location.assign("admin.html");
     return;
@@ -1404,6 +1416,7 @@ async function openOperatorDashboard(profile) {
   }
   profile = { name: authUser.user_metadata?.full_name || authUser.user_metadata?.name || profile?.name || operatorName, studentNumber: operatorStudentNumber, email: authUser.email };
   state.adminVerified = true;
+  state.adminProfile = profile;
   state.applications = readStorage(storageKeys.applications, state.applications);
   renderOperatorDashboard(profile);
   openDialog(elements.operatorDialog);
@@ -1675,7 +1688,7 @@ function renderOperatorDashboard(profile) {
   });
   elements.operatorBody.querySelectorAll("[data-admin-tab]").forEach((button) => button.addEventListener("click", () => { activateAdminView(button.dataset.adminTab); document.body.classList.remove("admin-menu-open"); elements.operatorBody.querySelector(".admin-menu-toggle")?.setAttribute("aria-expanded", "false"); }));
   elements.operatorBody.querySelector(".admin-menu-toggle")?.addEventListener("click", (event) => { const expanded = event.currentTarget.getAttribute("aria-expanded") === "true"; event.currentTarget.setAttribute("aria-expanded", String(!expanded)); document.body.classList.toggle("admin-menu-open", !expanded); });
-  elements.operatorBody.querySelector("[data-admin-logout]")?.addEventListener("click", async () => { state.adminVerified = false; await window.BorrowbomSupabase?.client?.auth.signOut(); localStorage.removeItem(studentProfileKey); window.top.location.assign(new URL("index.html", window.location.href).href); });
+  elements.operatorBody.querySelector("[data-admin-logout]")?.addEventListener("click", async () => { state.adminVerified = false; state.adminProfile = null; await window.BorrowbomSupabase?.client?.auth.signOut(); localStorage.removeItem(studentProfileKey); window.top.location.assign(new URL("index.html", window.location.href).href); });
   elements.operatorBody.querySelectorAll("[data-admin-jump]").forEach((button) => button.addEventListener("click", () => activateAdminView(button.dataset.adminJump)));
   elements.operatorBody.querySelector("#borrowerSearch")?.addEventListener("input", (event) => { const query = event.target.value.toLocaleLowerCase("ko-KR"); elements.operatorBody.querySelectorAll(".operator-table tbody tr").forEach((row) => row.hidden = !row.textContent.toLocaleLowerCase("ko-KR").includes(query)); });
   elements.operatorBody.querySelector("#exportSemester")?.addEventListener("click", () => { const year = Number(elements.operatorBody.querySelector("#semesterYear").value); const term = elements.operatorBody.querySelector("#semesterTerm").value; const from = `${year}-${term === "1" ? "03-01" : "09-01"}`; const until = term === "1" ? `${year}-08-31` : `${year+1}-02-28`; const rows = applications.filter((item) => item.startDate >= from && item.startDate <= until); const quote = (value) => `"${String(value ?? "").replaceAll('"', '""')}"`; const csv = [ ["학번", "이름", "장비", "장비번호", "대여 시작", "반납 예정", "반납 상태"], ...rows.map((item) => [item.studentNumber, item.requesterName, item.name, item.assetNo, item.startDate, item.endDate, isOverdue(item) ? "연체" : statusLabels[item.status] || item.status]) ].map((row) => row.map(quote).join(",")).join("\r\n"); const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }); const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = `장비대여_${year}_${term}학기.csv`; link.click(); URL.revokeObjectURL(link.href); });
