@@ -1211,9 +1211,31 @@ async function renderAdminQrInspection(item, profile) {
     await initializeSupabaseEquipment();
     await refreshRentalAvailability();
     renderRentals();
-    elements.qrResult.innerHTML = `<section class="qr-admin-inspection"><strong>${escapeHtml(item.name)}</strong><span>식별번호 ${escapeHtml(item.assetNo || item.id)} · ${kind === "return" ? "반납 완료" : "대여 중"}</span><p>${kind === "return" ? "반납 시각과 처리 관리자 정보를 저장했습니다." : "실제 출고 시각과 처리 관리자 정보를 저장했습니다."}</p><button class="primary-button" type="button" data-admin-qr-next>다음 QR 스캔</button></section>`;
-    qrAdminOperation = null;
-    elements.qrResult.querySelector("[data-admin-qr-next]")?.addEventListener("click", () => { closeDialog(elements.qrDialog); void openQrDialog(); });
+    let nextPickup = null;
+    if (kind === "checkout") {
+      const today = toLocalIso(new Date());
+      nextPickup = state.applications
+        .filter((entry) => (entry.requestType || "대여") === "대여" && entry.remoteRequestId && !entry.checkedOutAt && !entry.returnedAt && ["approved", "승인", "수령 대기"].includes(entry.status) && entry.startDate <= today)
+        .sort((a, b) => {
+          const aSameRequest = a.remoteRequestId === rental.remoteRequestId ? 0 : 1;
+          const bSameRequest = b.remoteRequestId === rental.remoteRequestId ? 0 : 1;
+          return aSameRequest - bSameRequest || String(a.startDate || "").localeCompare(String(b.startDate || "")) || String(a.createdAt || "").localeCompare(String(b.createdAt || ""));
+        })[0] || null;
+    }
+    qrAdminOperation = nextPickup
+      ? { kind: "checkout", requestId: nextPickup.remoteRequestId, equipmentId: nextPickup.equipmentId, assetNo: nextPickup.assetNo, requesterName: nextPickup.requesterName }
+      : null;
+    const nextInstruction = kind === "return"
+      ? `<button class="primary-button" type="button" data-admin-qr-next>다음 QR 스캔</button>`
+      : nextPickup
+      ? `<p class="qr-admin-next-step">다음 대여자: <strong>${escapeHtml(nextPickup.requesterName || "-")}</strong><br/>다음 장비: <strong>${escapeHtml(nextPickup.name || "장비")}</strong> · 식별번호 ${escapeHtml(nextPickup.assetNo || "미등록")}</p><button class="primary-button" type="button" data-admin-qr-next>다음 대여자 QR 스캔</button>`
+      : `<p class="qr-admin-empty">현재 수령 처리할 다음 대여자가 없습니다.</p><button class="secondary-button" type="button" data-admin-qr-next>닫기</button>`;
+    elements.qrResult.innerHTML = `<section class="qr-admin-inspection"><strong>${escapeHtml(item.name)}</strong><span>식별번호 ${escapeHtml(item.assetNo || item.id)} · ${kind === "return" ? "반납 완료" : "대여 중"}</span><p>${kind === "return" ? "반납 시각과 처리 관리자 정보를 저장했습니다." : "실제 출고 시각과 처리 관리자 정보를 저장했습니다."}</p>${nextInstruction}</section>`;
+    elements.qrResult.querySelector("[data-admin-qr-next]")?.addEventListener("click", () => {
+      if (kind !== "return" && !nextPickup) { closeDialog(elements.qrDialog); return; }
+      closeDialog(elements.qrDialog);
+      void openQrDialog();
+    });
     showToast(kind === "return" ? "장비 반납을 완료했습니다." : "장비 수령을 완료했습니다.");
   }));
 }
@@ -1278,7 +1300,7 @@ async function renderQrResult(item) {
 
 async function openQrDialog() {
   qrHandled = false;
-  document.querySelector(".qr-intro").textContent = qrAutoAdd ? "QR을 스캔하거나 사진을 올리면 장비가 대여 바구니에 바로 담깁니다. 일정은 바구니에서 변경할 수 있어요." : "장비의 QR을 스캔하거나 QR 사진을 선택해 대여·반납할 장비를 확인하세요.";
+  document.querySelector(".qr-intro").textContent = qrAutoAdd ? "QR을 스캔하거나 사진을 올리면 장비가 대여 바구니에 바로 담깁니다. 일정은 바구니에서 변경할 수 있어요." : qrAdminOperation?.kind === "checkout" ? `다음 수령 대상: ${qrAdminOperation.requesterName || "대여자"} · ${qrAdminOperation.assetNo || "장비 QR"}` : "장비의 QR을 스캔하거나 QR 사진을 선택해 대여·반납할 장비를 확인하세요.";
   document.querySelector("#qrPhotoInput").value = "";
   openDialog(elements.qrDialog);
   elements.qrResult.innerHTML = "";

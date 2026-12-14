@@ -653,6 +653,7 @@
 .qr-admin-rental { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px 0; border-top:1px solid #e7ece8; }
 .qr-admin-rental > div { display:grid; gap:4px; min-width:0; }
 .qr-admin-rental small { color:#59675e; font-size:13px; overflow-wrap:anywhere; }
+.qr-admin-next-step { margin:0; color:#263a2e; font-size:15px; line-height:1.6; word-break:keep-all; }
 .qr-admin-empty,.qr-return-hint { color:#59675e; font-size:13px; }
 .guide-process-group { margin-top:30px; }
 .guide-process-group > h3,.guide-notes > h3 { margin:0 0 14px; color:#173f2b; font-size:18px; }
