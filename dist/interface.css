@@ -195,8 +195,11 @@
   .detail-dialog-footer { display: flex; flex: 0 0 auto; flex-direction: column; gap: 8px; padding: 10px 24px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid #e2e9e3; background: #fff; }
   .detail-dialog-footer[hidden] { display: none !important; }
   .detail-dialog-footer .detail-submit { width: 100%; min-height: 56px; margin: 0; font-size: 17px; font-weight: 700; }
-  .detail-add-feedback { position: absolute; z-index: 10; top: 50%; left: 50%; width: max-content; max-width: calc(100% - 32px); padding: 13px 20px; border: 1px solid #c7ddce; border-radius: 8px; background: #eff6f1; color: #00462a; box-shadow: 0 12px 34px rgb(0 30 15 / 18%); font-size: 15px; font-weight: 650; line-height: 1.4; text-align: center; transform: translate(-50%, -50%); pointer-events: none; }
+  .detail-add-feedback { position: absolute; z-index: 1000; top: 50%; left: 50%; display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100% - 32px); padding: 15px 22px; border: 1px solid rgb(255 255 255 / 28%); border-radius: 999px; background: #00462a; color: #fff; box-shadow: 0 14px 38px rgb(0 30 15 / 30%); font-size: 16px; font-weight: 700; line-height: 1.4; text-align: center; opacity: 0; transform: translate(-50%, calc(-50% + 8px)) scale(.96); pointer-events: none; }
+  .detail-add-feedback::before { content: "✓"; display: grid; flex: 0 0 24px; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #d9eee0; color: #00462a; font-size: 15px; }
+  .detail-add-feedback.is-visible { animation: cart-feedback-pop .24s cubic-bezier(.2,.8,.2,1) forwards; }
   .detail-add-feedback[hidden] { display: none !important; }
+  @keyframes cart-feedback-pop { 0% { opacity: 0; transform: translate(-50%, calc(-50% + 8px)) scale(.96); } 70% { opacity: 1; transform: translate(-50%, -50%) scale(1.03); } 100% { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
   .detail-visual { background: #f7f9f7 !important; min-height: 440px; }
   .detail-visual::before, .detail-visual::after { display: none; }
   .detail-photo { padding: 28px; object-fit: contain; opacity: 1; mix-blend-mode: multiply; }

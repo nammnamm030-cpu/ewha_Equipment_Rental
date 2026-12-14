@@ -642,9 +642,20 @@ function addToCart(event, item) {
   addButton.textContent = item.stock === 0 && item.category === "카메라" ? "예약 일정이 담겼어요" : "장바구니에 담겼어요";
   addButton.classList.add("is-added");
   const feedback = elements.detailFooter.querySelector(".detail-add-feedback");
-  if (feedback) { feedback.textContent = "장바구니에 추가되었습니다."; feedback.hidden = false; }
+  if (feedback) {
+    feedback.textContent = "장바구니에 넣었습니다.";
+    feedback.hidden = false;
+    feedback.classList.remove("is-visible");
+    void feedback.offsetWidth;
+    feedback.classList.add("is-visible");
+    window.clearTimeout(feedback.hideTimer);
+    feedback.hideTimer = window.setTimeout(() => {
+      feedback.classList.remove("is-visible");
+      feedback.hidden = true;
+    }, 2600);
+  }
   if (elements.basketDialog.open) renderBasket();
-  showToast("장바구니에 추가되었습니다.");
+  else if (!feedback) showToast("장바구니에 넣었습니다.", { centered: true });
 }
 
 function renderBasket() {
