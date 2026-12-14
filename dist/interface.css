@@ -169,6 +169,8 @@
   .auth-body .field[hidden] { display: none !important; }
   .auth-mode-toggle { color: #506d5a; font-size: 14px; min-height: 44px; }
   .auth-intro, .qr-intro, .basket-notice, .return-history-note, .return-history-empty { color: #66746b; font-size: 14px; }
+  .application-ready-hint { min-height: 1.4em; margin: 9px 0 0; color: #68766d; font-size: 13px; line-height: 1.5; text-align: center; }
+  .application-ready-hint:empty { display: none; }
   .form-error { min-height: 0; margin: 6px 0; font-size: 13px; }
   .form-error:empty { display: none; }
   .equipment-picker-dialog[open] { display: flex; flex-direction: column; box-sizing: border-box; position: fixed !important; top: 50% !important; left: 50% !important; top: 50svh !important; left: 50vw !important; right: auto !important; bottom: auto !important; width: min(1120px, calc(100vw - 48px)); height: min(88vh, 860px); max-height: calc(100vh - 32px); height: min(88svh, 860px); max-height: calc(100svh - 32px); margin: 0 !important; overflow: hidden; transform: translate(-50%, -50%); }

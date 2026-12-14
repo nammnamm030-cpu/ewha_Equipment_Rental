@@ -690,16 +690,32 @@ function renderBasket() {
       </div>
       <div class="basket-summary"><span>신청 장비</span><strong>${items.length}개</strong></div>
       <button class="primary-button submit-application" type="submit" disabled>대여 신청 완료하기</button>
+      <p class="application-ready-hint" id="applicationReadyHint" aria-live="polite"></p>
       <p class="basket-notice">신청 후 담당자 승인이 필요하며, 결과는 나의 대여에서 확인할 수 있어요.</p>
     </form>`;
-  const purpose = elements.basketBody.querySelector("#rentalPurpose");
+  const applicationForm = elements.basketBody.querySelector("#applicationForm");
+  const purpose = applicationForm.elements.purpose;
+  const submitButton = applicationForm.querySelector(".submit-application");
+  const readinessHint = applicationForm.querySelector("#applicationReadyHint");
   const updateApplicationReadyState = () => {
     const details = validateStudentFields(applicationForm, false);
     const ready = details.valid && purpose.value.trim().length > 0;
-    applicationForm.querySelector(".submit-application").disabled = !ready;
+    submitButton.disabled = !ready;
+    if (readinessHint) {
+      if (ready) readinessHint.textContent = "신청 정보를 모두 입력했어요. 버튼을 눌러 대여 일정을 확인해주세요.";
+      else {
+        const missing = [];
+        if (!details.nameValid) missing.push("이름");
+        if (!details.phoneValid) missing.push("전화번호");
+        if (!details.emailValid) missing.push("학교 이메일");
+        if (!details.studentNumberValid) missing.push("학번");
+        if (!purpose.value.trim()) missing.push("이용 목적");
+        readinessHint.textContent = `아직 입력이 필요한 항목: ${missing.join(", ")}.`;
+      }
+    }
   };
   purpose.addEventListener("input", () => { elements.basketBody.querySelector("#purposeCount").textContent = purpose.value.length; updateApplicationReadyState(); });
-  const applicationForm = elements.basketBody.querySelector("#applicationForm");
+  purpose.addEventListener("change", updateApplicationReadyState);
   const profile = readStudentProfile();
   if (profile) {
     applicationForm.elements.requesterName.value = profile.name || "";
@@ -709,6 +725,7 @@ function renderBasket() {
   [applicationForm.elements.requesterName, applicationForm.elements.requesterPhone, applicationForm.elements.requesterEmail, applicationForm.elements.studentNumber].forEach((field) => {
     field.addEventListener("input", () => { validateStudentFields(applicationForm, true); updateApplicationReadyState(); });
     field.addEventListener("blur", () => { validateStudentFields(applicationForm, true); updateApplicationReadyState(); });
+    field.addEventListener("change", () => { validateStudentFields(applicationForm, true); updateApplicationReadyState(); });
   });
   updateApplicationReadyState();
   applicationForm.addEventListener("submit", submitApplication);
@@ -1302,7 +1319,7 @@ function validateStudentFields(form, showMessage) {
     const firstError = [nameResult, phoneResult, emailResult, numberResult].find((result) => !result.valid);
     error.textContent = firstError ? firstError.message : "";
   }
-  return { valid: nameResult.valid && phoneResult.valid && emailResult.valid && numberResult.valid, name: nameResult.value, phone: phoneResult.value, email: emailResult.value, studentNumber: numberResult.value };
+  return { valid: nameResult.valid && phoneResult.valid && emailResult.valid && numberResult.valid, nameValid: nameResult.valid, phoneValid: phoneResult.valid, emailValid: emailResult.valid, studentNumberValid: numberResult.valid, name: nameResult.value, phone: phoneResult.value, email: emailResult.value, studentNumber: numberResult.value };
 }
 
 async function submitApplication(event) {
