@@ -121,6 +121,7 @@ let operatorReturnName = "";
 let pendingApplicationForm = null;
 let pendingExtensionRental = null;
 let pendingReviewEquipmentId = "";
+let detailReturnsToPicker = false;
 let authMode = "login";
 let qrAutoAdd = false;
 let qrDecodeBusy = false;
@@ -369,7 +370,7 @@ function renderEquipment() {
       <div class="card-body">
         <span class="card-code">${escapeHtml(item.assetNo || "")}</span>
         <h3>${item.name}</h3>
-        <div class="card-review-row"><button class="review-card-action" type="button" data-review-item="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.name)} 학생 후기 보기"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg><span class="sr-only">후기</span></button></div>
+        <div class="card-review-row"><button class="review-card-action" type="button" data-review-item="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.name)} 학생 후기 보기"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg><span>후기</span></button></div>
         <p>${item.description}</p>
         <div class="card-meta">
           <span>${item.location}</span>
@@ -387,7 +388,7 @@ function renderEquipmentPicker() {
   const query = String(elements.equipmentPickerSearch?.value || "").trim().toLocaleLowerCase("ko-KR");
   const category = elements.equipmentPickerCategories?.dataset.category || "전체";
   const available = equipment.filter((item) => (item.stock > 0 || item.category === "카메라") && (category === "전체" || item.category === category) && (!query || `${item.name} ${item.assetNo} ${item.description}`.toLocaleLowerCase("ko-KR").includes(query)));
-  elements.equipmentPickerGrid.innerHTML = available.map((item) => `<article class="equipment-card" data-picker-detail="${escapeHtml(item.id)}"><div class="card-visual" style="--visual-bg:${item.color}"><img class="equipment-photo" src="${imageUrlForEquipment(item)}" alt="${escapeHtml(item.name)} 실제 장비 사진" loading="lazy" /><span class="stock-badge ${item.stock === 0 ? "unavailable" : ""}">${item.stock === 0 ? "카메라 예약 가능" : `대여 가능 ${item.stock}개`}</span></div><div class="card-body"><span class="card-code">${escapeHtml(item.assetNo || "")}</span><h3>${escapeHtml(item.name)}</h3><div class="picker-card-actions"><button class="review-card-action" type="button" data-review-item="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.name)} 학생 후기 보기"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg><span>후기</span></button><button class="card-rent-button" type="button" data-picker-rent="${escapeHtml(item.id)}">${item.stock === 0 ? "예약 신청" : "대여하기"}</button></div></div></article>`).join("");
+  elements.equipmentPickerGrid.innerHTML = available.map((item) => `<article class="equipment-card" data-picker-detail="${escapeHtml(item.id)}"><div class="card-visual" style="--visual-bg:${item.color}"><img class="equipment-photo" src="${imageUrlForEquipment(item)}" alt="${escapeHtml(item.name)} 실제 장비 사진" loading="lazy" /><span class="stock-badge ${item.stock === 0 ? "unavailable" : ""}">${item.stock === 0 ? "카메라 예약 가능" : `대여 가능 ${item.stock}개`}</span></div><div class="card-body"><span class="card-code">${escapeHtml(item.assetNo || "")}</span><h3>${escapeHtml(item.name)}</h3><div class="picker-review-row"><button class="review-card-action" type="button" data-review-item="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.name)} 학생 후기 보기"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg><span>후기</span></button></div><div class="picker-card-actions"><button class="card-rent-button" type="button" data-picker-rent="${escapeHtml(item.id)}">${item.stock === 0 ? "예약 신청" : "대여하기"}</button></div></div></article>`).join("");
   if (!available.length) elements.equipmentPickerGrid.innerHTML = `<div class="rental-empty">검색 조건에 맞는 장비가 없습니다.</div>`;
 }
 
@@ -414,6 +415,23 @@ function openReviewsForItem(id) {
     const contentTop = elements.detailContent.getBoundingClientRect().top;
     elements.detailContent.scrollTop += reviews.getBoundingClientRect().top - contentTop;
   });
+}
+
+function openDetailFromPicker(id) {
+  detailReturnsToPicker = true;
+  if (elements.equipmentPickerDialog.open) elements.equipmentPickerDialog.close();
+  openDetail(id);
+}
+
+function closeDetailAndReturn() {
+  if (detailReturnsToPicker && !elements.equipmentPickerDialog.open) {
+    detailReturnsToPicker = false;
+    if (elements.detailDialog.open) elements.detailDialog.close();
+    elements.equipmentPickerDialog.showModal();
+    syncModalScroll();
+    return;
+  }
+  closeDialog(elements.detailDialog);
 }
 
 function openDetail(id) {
@@ -1572,15 +1590,16 @@ document.querySelector("#basketButton").addEventListener("click", () => {
 });
 document.querySelector("#rentButton").addEventListener("click", () => { if (readStudentProfile()) openEquipmentPicker(); else openStudentCheck("equipment"); });
 document.querySelector("#heroReturnButton").addEventListener("click", () => { const profile = readStudentProfile(); if (profile) openReturnWorkspace(profile); else openStudentCheck("return"); });
-elements.detailDialog.addEventListener("click", (event) => { if (event.target.closest(".close-detail")) closeDialog(elements.detailDialog); });
+elements.detailDialog.addEventListener("click", (event) => { if (event.target.closest(".close-detail")) closeDetailAndReturn(); });
+elements.detailDialog.addEventListener("cancel", (event) => { if (detailReturnsToPicker) { event.preventDefault(); closeDetailAndReturn(); } });
 elements.equipmentPickerDialog?.addEventListener("click", (event) => {
   if (event.target.closest(".close-equipment-picker")) closeDialog(elements.equipmentPickerDialog);
   const review = event.target.closest("[data-review-item]");
-  if (review) { event.preventDefault(); event.stopPropagation(); openReviewsForItem(review.dataset.reviewItem); return; }
+  if (review) { event.preventDefault(); event.stopPropagation(); openDetailFromPicker(review.dataset.reviewItem); window.requestAnimationFrame(() => { const reviews = elements.detailContent.querySelector(".equipment-reviews"); if (reviews) { const top = elements.detailContent.getBoundingClientRect().top; elements.detailContent.scrollTop += reviews.getBoundingClientRect().top - top; } }); return; }
   const rent = event.target.closest("[data-picker-rent]");
-  if (rent) openDetail(rent.dataset.pickerRent);
+  if (rent) openDetailFromPicker(rent.dataset.pickerRent);
   const card = event.target.closest("[data-picker-detail]");
-  if (card && !rent) openDetail(card.dataset.pickerDetail);
+  if (card && !rent) openDetailFromPicker(card.dataset.pickerDetail);
 });
 elements.equipmentPickerSearch?.addEventListener("input", renderEquipmentPicker);
 elements.equipmentPickerCategories?.addEventListener("click", (event) => {
@@ -1661,7 +1680,7 @@ elements.qrDialog.addEventListener("close", () => { if (qrScanner?.isScanning) {
   dialog.addEventListener("click", (event) => {
     const rect = dialog.getBoundingClientRect();
     const outside = event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
-    if (outside) closeDialog(dialog);
+    if (outside) dialog === elements.detailDialog ? closeDetailAndReturn() : closeDialog(dialog);
   });
 });
 
