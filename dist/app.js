@@ -121,6 +121,10 @@ let operatorReturnName = "";
 let pendingApplicationForm = null;
 let pendingExtensionRental = null;
 let authMode = "login";
+let qrAutoAdd = false;
+let qrDecodeBusy = false;
+let qrHandled = false;
+let equipmentInitialization = Promise.resolve();
 const koreanHolidays = {
   "2026-01-01": "신정", "2026-02-16": "설날 연휴", "2026-02-17": "설날", "2026-02-18": "설날 연휴",
   "2026-03-01": "삼일절", "2026-03-02": "삼일절 대체공휴일", "2026-05-01": "근로자의 날", "2026-05-05": "어린이날",
@@ -213,9 +217,10 @@ function formatDate(value) {
 
 function showToast(message) {
   elements.toast.textContent = message;
+  if (typeof elements.toast.showPopover === "function" && !elements.toast.matches(":popover-open")) elements.toast.showPopover();
   elements.toast.classList.add("show");
   window.clearTimeout(showToast.timer);
-  showToast.timer = window.setTimeout(() => elements.toast.classList.remove("show"), 2800);
+  showToast.timer = window.setTimeout(() => { elements.toast.classList.remove("show"); if (typeof elements.toast.hidePopover === "function") elements.toast.hidePopover(); }, 3800);
 }
 
 function applyTheme() {
@@ -228,7 +233,7 @@ function applyLanguage() {
   document.documentElement.lang = state.language === "en" ? "en" : "ko";
   const map = {
     ".brand-copy strong": t("brand"), ".desktop-nav a:nth-child(1)": t("equipment"), ".desktop-nav a:nth-child(2)": t("guide"), ".desktop-nav a:nth-child(3)": t("rentals"),
-    "#basketButton span:nth-of-type(1)": t("basket"), "#returnButton": t("return"), "#rentButton": t("rent"), "#heroReturnButton": t("return"), "#heroDescription": t("heroDesc"),
+    "#basketButton span:nth-of-type(1)": t("basket"), "#returnButton": t("return"), "#rentButton": t("rent"), "#heroReturnButton": t("return"), "#heroDescription": "장비를 선택하고 대여 일정을 신청하세요.",
     "#searchInput": t("search"), ".availability-label": t("available"), "#resetFilters": t("reset"), "#equipmentTitle": state.language === "en" ? "What would you like to rent today?" : "오늘, 무엇을 빌려볼까요?",
     "#rentalsTitle": t("rentals"), "#basketTitle": t("basket"), "#returnTitle": t("return"), "#languageToggle": state.language === "ko" ? "EN" : "한글"
   };
@@ -346,7 +351,7 @@ function renderEquipment() {
   const filtered = equipment.filter((item) => {
     const categoryMatch = state.category === "전체" || item.category === state.category;
     const availabilityMatch = !state.availableOnly || item.stock > 0;
-    const queryMatch = !query || [item.id, item.name, item.category, item.description, item.location, ...item.components].join(" ").toLocaleLowerCase("ko-KR").includes(query);
+    const queryMatch = !query || [item.assetNo, item.name, item.category, item.description, item.location, ...item.components].join(" ").toLocaleLowerCase("ko-KR").includes(query);
     return categoryMatch && availabilityMatch && queryMatch;
   });
 
@@ -363,7 +368,7 @@ function renderEquipment() {
         <p>${item.description}</p>
         <div class="card-meta">
           <span>${item.location}</span>
-          <button class="detail-button" type="button" data-detail-id="${item.id}" aria-label="${item.name} ${t("detail")}">${t("detail")} <span aria-hidden="true">→</span></button>
+          <button class="detail-button" type="button" data-detail-id="${item.id}" aria-label="${item.name} ${t("detail")}">${t("detail")}</button>
         </div>
         <button class="card-rent-button" type="button" data-rent-id="${item.id}" ${(item.stock === 0 && item.category !== "카메라") ? "disabled aria-disabled=\"true\"" : ""}>${item.stock === 0 && item.category === "카메라" ? "예약 신청" : item.stock === 0 ? t("unavailable") : t("rent")}</button>
       </div>
@@ -396,7 +401,9 @@ function openDetail(id) {
   const today = new Date();
   const min = toLocalIso(today);
   const max = toLocalIso(addDays(today, 13));
-  const defaultEnd = toLocalIso(addDays(today, Math.min(1, item.maxDays - 1)));
+  const cartSchedule = state.cart.find((entry) => entry.equipmentId === item.id);
+  const selectedStart = cartSchedule?.startDate || min;
+  const defaultEnd = cartSchedule?.endDate || toLocalIso(addDays(today, Math.min(1, item.maxDays - 1)));
   const canRequest = item.stock > 0 || item.category === "카메라";
   elements.detailContent.innerHTML = `
     <div class="detail-layout">
@@ -419,7 +426,7 @@ function openDetail(id) {
           <div class="detail-section">
             <h3>대여 기간</h3>
             <div class="date-fields">
-              <div class="field"><label for="startDate">대여일</label><input id="startDate" name="startDate" type="date" value="${min}" min="${min}" max="${max}" required /></div>
+              <div class="field"><label for="startDate">대여일</label><input id="startDate" name="startDate" type="date" value="${selectedStart}" min="${min}" max="${max}" required /></div>
               <div class="field"><label for="endDate">반납일</label><input id="endDate" name="endDate" type="date" value="${defaultEnd}" min="${min}" max="${max}" required /></div>
             </div>
             <p class="holiday-note">공휴일은 대여할 수 없어요. <span class="holiday-list">${Object.entries(getHolidayMap()).filter(([date]) => date >= min && date <= max).map(([date, name]) => `${date} ${name}`).join(" · ") || "등록된 공휴일 없음"}</span></p>
@@ -493,6 +500,7 @@ function addToCart(event, item) {
   writeStorage(storageKeys.cart, state.cart);
   updateBasketCount();
   closeDialog(elements.detailDialog);
+  if (elements.basketDialog.open) renderBasket();
   showToast(`${item.name}을(를) ${item.stock === 0 && item.category === "카메라" ? "예약 바구니에 담았어요." : "대여 바구니에 담았어요."}`);
 }
 
@@ -507,8 +515,8 @@ function renderBasket() {
     <div class="basket-items">
       ${items.map(({ item, startDate, endDate }) => `
         <div class="basket-item">
-          <div class="basket-item-visual" style="--item-bg:${item.color}" aria-hidden="true">${symbolForCategory(item.category)}</div>
-          <div><strong>${item.name}</strong><span>${formatDate(startDate)} → ${formatDate(endDate)} · ${item.location}</span></div>
+          <div class="basket-item-visual" aria-hidden="true"><img src="${imageUrlForEquipment(item)}" alt="" /></div>
+          <div><strong>${item.name}</strong><span>${formatDate(startDate)} – ${formatDate(endDate)} · ${item.location}</span><button class="basket-date-button" type="button" data-edit-dates="${escapeHtml(item.id)}">일정 변경</button></div>
           <button class="remove-button" type="button" data-remove-id="${item.id}" aria-label="${item.name} 바구니에서 삭제">삭제</button>
         </div>`).join("")}
     </div>
@@ -567,7 +575,7 @@ function openStudentCheck(next = "basket") {
   form.elements.requesterName.required = authMode === "signup";
   form.elements.requesterEmail.required = authMode === "signup";
   title.textContent = authMode === "signup" ? "회원가입" : (isReturn ? t("returnStudentCheck") : t("rentalStudentCheck"));
-  intro.textContent = authMode === "signup" ? "이름·학번·학교 이메일·비밀번호를 등록해주세요." : (isReturn ? "학번과 비밀번호로 로그인하면 반납 신청 내역을 확인할 수 있어요." : "학번과 비밀번호로 로그인해주세요. 운영자는 이름·학번·학교 이메일도 입력해주세요.");
+  intro.textContent = authMode === "signup" ? "이름·학번·학교 이메일·비밀번호를 등록해주세요." : "학번과 비밀번호로 로그인해주세요.";
   submit.textContent = authMode === "signup" ? "회원가입" : "로그인";
   const modeToggle = document.querySelector("#authModeToggle");
   if (modeToggle) modeToggle.textContent = authMode === "signup" ? "이미 가입하셨나요? 로그인" : "처음 이용하시나요? 회원가입";
@@ -623,6 +631,9 @@ function submitStudentCheck(event) {
     renderBasket(); openDialog(elements.basketDialog); showToast(`${profile.name}님 안녕하세요. 대여 신청을 시작해주세요.`);
   } else if (elements.authDialog.dataset.next === "return") {
     openReturnWorkspace(profile);
+  } else if (elements.authDialog.dataset.next === "wish") {
+    openWishDialog();
+    showToast(`${profile.name}님 안녕하세요. 희망 장비를 신청해주세요.`);
   } else {
     openEquipmentPicker();
     showToast(`${profile.name}님 안녕하세요. 대여할 장비를 선택해주세요.`);
@@ -662,6 +673,28 @@ function renderQrResult(item) {
     elements.qrResult.innerHTML = `<p class="form-error">장비 식별코드를 찾을 수 없습니다.</p>`;
     return;
   }
+  if (qrAutoAdd) {
+    if (qrHandled) return;
+    if (item.stock === 0) { elements.qrResult.innerHTML = `<p class="form-error">${escapeHtml(item.assetNo || "이 장비")}은 현재 대여할 수 없습니다. 예약은 장비 상세에서 신청해주세요.</p>`; return; }
+    qrHandled = true;
+    const alreadyAdded = state.cart.some((entry) => entry.equipmentId === item.id);
+    if (!alreadyAdded) {
+      const pickup = new Date();
+      if (pickup.getHours() >= 17) pickup.setDate(pickup.getDate() + 1);
+      while ([0, 6].includes(pickup.getDay()) || holidayName(toLocalIso(pickup))) pickup.setDate(pickup.getDate() + 1);
+      const startDate = toLocalIso(pickup);
+      state.cart.push({ equipmentId: item.id, assetNo: item.assetNo || "", name: item.name, startDate, endDate: startDate });
+      writeStorage(storageKeys.cart, state.cart);
+    }
+    updateBasketCount();
+    const shouldReturnToPicker = elements.qrDialog.dataset.returnPicker === "true";
+    closeDialog(elements.qrDialog);
+    if (shouldReturnToPicker) openEquipmentPicker();
+    else if (readStudentProfile()) { renderBasket(); openDialog(elements.basketDialog); }
+    else openStudentCheck("basket");
+    showToast(alreadyAdded ? `${item.assetNo || item.name}은 이미 바구니에 있습니다.` : `${item.assetNo || item.name}을 바구니에 담았습니다. 대여 일정은 바구니에서 변경할 수 있어요.`);
+    return;
+  }
   scannedEquipmentId = item.id;
   if (operatorReturnName) {
     const matchingRental = state.applications.find((rental) => (rental.requestType || "대여") === "대여" && rental.requesterName === operatorReturnName && rental.equipmentId === item.id && !["returned", "rejected"].includes(rental.status));
@@ -689,23 +722,30 @@ function renderQrResult(item) {
 }
 
 async function openQrDialog() {
+  qrHandled = false;
+  document.querySelector(".qr-intro").textContent = qrAutoAdd ? "QR을 스캔하거나 사진을 올리면 장비가 대여 바구니에 바로 담깁니다. 일정은 바구니에서 변경할 수 있어요." : "장비의 QR을 스캔하거나 QR 사진을 선택해 대여·반납할 장비를 확인하세요.";
+  document.querySelector("#qrPhotoInput").value = "";
   openDialog(elements.qrDialog);
   elements.qrResult.innerHTML = "";
   elements.qrManualCode.value = "";
   elements.qrReader.innerHTML = `<p class="qr-camera-fallback">카메라 권한을 확인하는 중…</p>`;
   try {
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) throw new Error("SECURE_CAMERA_UNAVAILABLE");
-    const permissionStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-    permissionStream.getTracks().forEach((track) => track.stop());
     const Scanner = await loadQrScannerLibrary();
+    if (!elements.qrDialog.open) return;
     elements.qrReader.innerHTML = "";
     qrScanner = new Scanner("qrReader", { verbose: false });
     const cameras = await Scanner.getCameras();
     if (!cameras?.length) throw new DOMException("No camera found", "NotFoundError");
     const preferredCamera = cameras.find((camera) => /back|rear|environment|후면|뒤/i.test(camera.label || "")) || cameras[0];
-    await qrScanner.start(preferredCamera.id, { fps: 10, qrbox: { width: 230, height: 230 } }, (decodedText) => {
+    if (!elements.qrDialog.open || qrDecodeBusy || qrHandled) return;
+    await qrScanner.start(preferredCamera.id, { fps: 10, qrbox: { width: 200, height: 200 } }, async (decodedText) => {
+      if (qrDecodeBusy || qrHandled) return;
+      qrDecodeBusy = true;
+      try { await qrScanner.stop(); } catch (_) {}
+      await equipmentInitialization;
       renderQrResult(findEquipmentByCode(decodedText));
-      qrScanner.stop().catch(() => {});
+      qrDecodeBusy = false;
     }, () => {});
   } catch (error) {
     const errorName = error?.name || "UnknownError";
@@ -716,6 +756,22 @@ async function openQrDialog() {
         : `카메라를 시작하지 못했습니다(${errorName}). HTTPS 접속과 카메라 권한을 확인하거나 아래에 식별코드를 직접 입력해주세요.`;
     elements.qrReader.innerHTML = `<p class="qr-camera-fallback">${message}</p>`;
   }
+}
+
+async function scanQrPhoto(event) {
+  const file = event.target.files?.[0];
+  if (!file || qrDecodeBusy) return;
+  qrDecodeBusy = true;
+  elements.qrResult.innerHTML = '<p>QR 사진을 확인하는 중입니다.</p>';
+  try {
+    if (qrScanner?.isScanning) await qrScanner.stop();
+    const Scanner = await loadQrScannerLibrary();
+    if (!qrScanner) { elements.qrReader.innerHTML = ""; qrScanner = new Scanner("qrReader", { verbose: false }); }
+    const result = await qrScanner.scanFileV2(file, true);
+    await equipmentInitialization;
+    renderQrResult(findEquipmentByCode(result.decodedText));
+  } catch (_) { elements.qrResult.innerHTML = '<p class="form-error">사진에서 QR을 찾지 못했습니다. QR 전체가 선명하게 보이는 사진을 선택하거나 식별번호를 입력해주세요.</p>'; }
+  finally { qrDecodeBusy = false; event.target.value = ""; }
 }
 
 function openOperatorDashboard(profile) {
@@ -905,7 +961,7 @@ async function openEquipmentQrPrint(equipmentId) {
   }
   document.querySelector("#qrPrintButton")?.addEventListener("click", () => window.print());
   document.querySelector("#qrDownloadButton")?.addEventListener("click", () => downloadQrCode(item));
-  document.querySelector("#qrScanFromPrint")?.addEventListener("click", openQrDialog);
+  document.querySelector("#qrScanFromPrint")?.addEventListener("click", () => { qrAutoAdd = false; elements.qrDialog.dataset.returnPicker = "false"; openQrDialog(); });
 }
 
 function downloadQrCode(item) {
@@ -1187,6 +1243,7 @@ function submitExtensionRequest(event) {
 
 function renderRentals() {
   const profile = readStudentProfile();
+  document.querySelectorAll("#rentButton, #mobileRentButton").forEach((button) => { button.textContent = profile ? "대여하기" : "대여하기 (로그인)"; });
   if (elements.profileSummary) {
     elements.profileSummary.hidden = !profile;
     elements.profileSummary.innerHTML = profile ? `<strong>${escapeHtml(profile.name || "")}님 안녕하세요</strong><span>${escapeHtml(profile.studentNumber || "")}</span><small>${escapeHtml(profile.email || "")}</small>` : "";
@@ -1222,7 +1279,7 @@ function renderRentals() {
     const category = rental.category || linkedItem?.category || (rental.name.includes("프로젝터") ? "빔프로젝터" : rental.name.includes("카메라") ? "카메라" : "");
     return `
     <article class="rental-item">
-      <div class="rental-thumb" style="--thumb-bg:${rental.color}" aria-hidden="true">${symbolForCategory(category)}</div>
+      <div class="rental-thumb" aria-hidden="true"><img src="${imageUrlForEquipment(linkedItem || rental)}" alt="" /></div>
       <div class="rental-name"><strong>${escapeHtml(rental.name)}</strong><span>${escapeHtml(rental.assetNo || linkedItem?.assetNo || "식별번호 미등록")} · ${escapeHtml(rental.purpose)}</span></div>
       <div class="rental-detail"><small>대여 기간</small><strong>${formatDate(rental.startDate)} – ${formatDate(rental.endDate)}</strong></div>
       <div class="rental-detail"><small>수령 장소</small><strong>${escapeHtml(rental.location)}</strong></div>
@@ -1250,6 +1307,8 @@ function renderRentals() {
 function updateBasketCount() {
   elements.basketCount.textContent = state.cart.length;
   elements.basketCount.setAttribute("aria-label", `${state.cart.length}개`);
+  const pickerCount = document.querySelector("#pickerCartCount");
+  if (pickerCount) pickerCount.textContent = `${state.cart.length}개`;
 }
 
 function printRental(id) {
@@ -1266,10 +1325,54 @@ function openDialog(dialog) {
   document.body.classList.add("modal-open");
 }
 
+async function openWishDialog() {
+  const dialog = document.querySelector("#wishDialog");
+  const profile = readStudentProfile();
+  document.querySelector("#wishLoginHint").textContent = profile ? `${profile.name}님, 필요한 장비를 알려주세요.` : "신청하려면 로그인이 필요합니다.";
+  document.querySelector("#wishSubmit").textContent = profile ? "희망 장비 신청하기" : "로그인하고 신청";
+  document.querySelector("#wishError").textContent = "";
+  openDialog(dialog);
+  const list = document.querySelector("#wishList");
+  list.innerHTML = '<p class="rental-empty">신청 목록을 불러오는 중입니다.</p>';
+  try {
+    await equipmentInitialization;
+    const adapter = window.BorrowbomSupabase;
+    if (!adapter?.isReady()) throw new Error("not_ready");
+    const result = await adapter.listEquipmentWishes();
+    if (result.error) throw result.error;
+    list.innerHTML = result.data?.length ? result.data.map((wish) => `<article class="wish-row"><strong>${escapeHtml(wish.equipment_name)}</strong><small>${escapeHtml(wish.category)}</small><span>${new Date(wish.created_at).toLocaleDateString("ko-KR")}</span></article>`).join("") : '<p class="rental-empty">아직 신청된 장비가 없습니다. 첫 제안을 남겨주세요.</p>';
+  } catch (_) { list.innerHTML = '<p class="rental-empty">목록을 불러오지 못했습니다. 잠시 후 다시 열어주세요.</p>'; }
+}
+
+async function submitEquipmentWish(event) {
+  event.preventDefault();
+  if (!readStudentProfile()) { closeDialog(document.querySelector("#wishDialog")); authMode = "login"; openStudentCheck("wish"); return; }
+  const form = event.currentTarget;
+  const error = document.querySelector("#wishError");
+  const equipmentName = form.elements.equipmentName.value.trim();
+  const reason = form.elements.reason.value.trim();
+  const referenceUrl = form.elements.referenceUrl.value.trim();
+  if (!equipmentName || !reason) { error.textContent = "장비명과 필요한 이유를 입력해주세요."; return; }
+  if (referenceUrl && !/^https?:\/\//i.test(referenceUrl)) { error.textContent = "참고 링크는 http:// 또는 https://로 시작해야 합니다."; return; }
+  const submit = document.querySelector("#wishSubmit");
+  submit.disabled = true; submit.textContent = "신청 중…";
+  try {
+    await equipmentInitialization;
+    const adapter = window.BorrowbomSupabase;
+    if (!adapter?.isReady()) throw new Error("not_ready");
+    const result = await adapter.createEquipmentWish({ equipmentName, category: form.elements.category.value, reason, referenceUrl });
+    if (result.error) throw result.error;
+    form.reset(); await openWishDialog(); showToast("희망 장비 신청이 접수되었습니다.");
+  } catch (_) { error.textContent = "신청을 저장하지 못했습니다. 입력 내용은 유지됩니다. 잠시 후 다시 시도해주세요."; }
+  finally { submit.disabled = false; submit.textContent = readStudentProfile() ? "희망 장비 신청하기" : "로그인하고 신청"; }
+}
+
 function closeDialog(dialog) {
   if (dialog.open) dialog.close();
-  document.body.classList.remove("modal-open");
+  syncModalScroll();
 }
+
+function syncModalScroll() { document.body.classList.toggle("modal-open", Boolean(document.querySelector("dialog[open]"))); }
 
 elements.filters.addEventListener("click", (event) => {
   const button = event.target.closest("[data-category]");
@@ -1323,11 +1426,13 @@ elements.equipmentPickerCategories?.addEventListener("click", (event) => {
 elements.basketDialog.addEventListener("click", (event) => {
   if (event.target.closest(".close-dialog")) closeDialog(elements.basketDialog);
   const remove = event.target.closest("[data-remove-id]");
+  const editDates = event.target.closest("[data-edit-dates]");
+  if (editDates) openDetail(editDates.dataset.editDates);
   if (remove) {
     state.cart = state.cart.filter((entry) => entry.equipmentId !== remove.dataset.removeId);
     writeStorage(storageKeys.cart, state.cart); updateBasketCount(); renderBasket(); showToast("바구니에서 장비를 삭제했어요.");
   }
-  if (event.target.closest(".browse-equipment")) { closeDialog(elements.basketDialog); document.querySelector("#equipment").scrollIntoView({ behavior: "smooth" }); }
+  if (event.target.closest(".browse-equipment")) { closeDialog(elements.basketDialog); if (readStudentProfile()) openEquipmentPicker(); else openStudentCheck("equipment"); }
 });
 elements.returnDialog.addEventListener("click", (event) => { if (event.target.closest(".close-return")) closeDialog(elements.returnDialog); });
 elements.authDialog.addEventListener("click", (event) => { if (event.target.closest(".close-auth")) closeDialog(elements.authDialog); });
@@ -1348,15 +1453,22 @@ document.querySelector("#rentalConfirmDialog")?.addEventListener("click", (event
 });
 document.querySelector("#extensionForm")?.addEventListener("submit", submitExtensionRequest);
 elements.extensionDialog?.addEventListener("click", (event) => { if (event.target.closest(".close-extension")) { pendingExtensionRental = null; closeDialog(elements.extensionDialog); } });
-document.querySelector("#qrButton").addEventListener("click", openQrDialog);
+document.querySelector("#qrButton").addEventListener("click", () => { qrAutoAdd = false; elements.qrDialog.dataset.returnPicker = "false"; openQrDialog(); });
+document.querySelector("#pickerQrButton").addEventListener("click", () => { closeDialog(elements.equipmentPickerDialog); qrAutoAdd = true; elements.qrDialog.dataset.returnPicker = "true"; document.querySelector(".qr-intro").textContent = "QR을 스캔하거나 사진을 올리면 장비가 대여 바구니에 바로 담깁니다. 일정은 바구니에서 변경할 수 있어요."; openQrDialog(); });
+document.querySelector("#pickerCartButton").addEventListener("click", () => { closeDialog(elements.equipmentPickerDialog); renderBasket(); openDialog(elements.basketDialog); });
+document.querySelector("#qrPhotoInput").addEventListener("change", scanQrPhoto);
+document.querySelectorAll("[data-open-wish]").forEach((button) => button.addEventListener("click", openWishDialog));
+document.querySelector("[data-close-wish]").addEventListener("click", () => closeDialog(document.querySelector("#wishDialog")));
+document.querySelector("#wishForm").addEventListener("submit", submitEquipmentWish);
+document.querySelector("#wishSubmit").addEventListener("click", (event) => { if (!readStudentProfile()) { event.preventDefault(); closeDialog(document.querySelector("#wishDialog")); authMode = "login"; openStudentCheck("wish"); } });
 document.querySelector("#mobileRentButton").addEventListener("click", () => { if (readStudentProfile()) openEquipmentPicker(); else openStudentCheck("equipment"); });
 document.querySelector("#mobileReturnButton").addEventListener("click", () => { const profile = readStudentProfile(); if (profile) openReturnWorkspace(profile); else openStudentCheck("return"); });
 document.querySelector("#qrManualButton").addEventListener("click", () => renderQrResult(findEquipmentByCode(elements.qrManualCode.value)));
 elements.qrDialog.addEventListener("click", (event) => { if (event.target.closest(".close-qr")) closeDialog(elements.qrDialog); });
-elements.qrDialog.addEventListener("close", () => { if (qrScanner) qrScanner.stop().catch(() => {}); qrScanner = null; });
+elements.qrDialog.addEventListener("close", () => { if (qrScanner?.isScanning) { try { qrScanner.stop().catch(() => {}); } catch (_) {} } qrScanner = null; });
 
-[elements.detailDialog, elements.equipmentPickerDialog, elements.basketDialog, elements.returnDialog, elements.authDialog, elements.operatorDialog, elements.qrDialog, elements.rentalConfirmDialog, elements.extensionDialog].filter(Boolean).forEach((dialog) => {
-  dialog.addEventListener("close", () => document.body.classList.remove("modal-open"));
+[elements.detailDialog, elements.equipmentPickerDialog, elements.basketDialog, elements.returnDialog, elements.authDialog, elements.operatorDialog, elements.qrDialog, elements.rentalConfirmDialog, elements.extensionDialog, document.querySelector("#wishDialog")].filter(Boolean).forEach((dialog) => {
+  dialog.addEventListener("close", syncModalScroll);
   dialog.addEventListener("click", (event) => {
     const rect = dialog.getBoundingClientRect();
     const outside = event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
@@ -1368,8 +1480,8 @@ applyLanguage();
 renderRentals();
 updateBasketCount();
 document.querySelector("#totalEquipment").textContent = equipment.reduce((sum, item) => sum + item.total, 0);
-initializeSupabaseEquipment();
+equipmentInitialization = initializeSupabaseEquipment();
 const initialQrCode = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("qr");
 if (initialQrCode) {
-  window.setTimeout(() => { openQrDialog(); window.setTimeout(() => renderQrResult(findEquipmentByCode(initialQrCode)), 500); }, 0);
+  equipmentInitialization.then(() => { qrAutoAdd = true; qrHandled = false; renderQrResult(findEquipmentByCode(initialQrCode)); });
 }

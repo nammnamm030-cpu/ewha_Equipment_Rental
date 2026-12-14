@@ -27,6 +27,14 @@
       var result = await this.client.from("equipment").select("id,equipment_type,spec,model_name,asset_no,status,storage_location,components,description,created_at,updated_at").order("asset_no");
       return result;
     },
+    async listEquipmentWishes() {
+      if (!this.isReady()) return { data: null, error: "연결을 준비하고 있습니다." };
+      return this.client.from("equipment_wishes").select("id,equipment_name,category,created_at").order("created_at", { ascending: false }).limit(100);
+    },
+    async createEquipmentWish(payload) {
+      if (!this.isReady()) return { data: null, error: "연결을 준비하고 있습니다." };
+      return this.client.from("equipment_wishes").insert({ equipment_name: payload.equipmentName, category: payload.category, reason: payload.reason, reference_url: payload.referenceUrl || null });
+    },
     async createRentalRequest(payload) {
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
       var sessionResult = await this.client.auth.getSession();

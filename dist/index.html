@@ -8,6 +8,7 @@
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23122d4f'/%3E%3Cpath d='M18 19h28v28H18zM25 19v-5h14v5M25 29h14M25 36h9' fill='none' stroke='white' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E" />
     <title>이화여자대학교 조형예술대학 장비대여</title>
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="interface.css" />
     <script src="supabase-config.js" defer></script>
     <script src="supabase-adapter.js" defer></script>
     <script src="student-validation.js" defer></script>
@@ -26,6 +27,7 @@
           <a href="#equipment">장비 찾기</a>
           <a href="#guide">이용 안내</a>
           <a href="#my-rentals">나의 대여</a>
+          <button class="nav-request" type="button" data-open-wish>희망 장비</button>
         </nav>
         <div class="header-profile" id="headerProfile" hidden></div>
         <button class="basket-button" id="basketButton" type="button" aria-haspopup="dialog">
@@ -40,24 +42,21 @@
       <section class="hero" id="home" aria-labelledby="heroTitle">
         <div class="hero-inner">
           <div class="hero-copy">
-            <p class="eyebrow"><span></span> 이화여자대학교 조형예술대학 장비대여</p>
+            <p class="eyebrow">조형예술대학 기자재실</p>
             <h1 id="heroTitle"><span>이화여자대학교</span><span>조형예술대학</span><span>장비대여</span></h1>
             <p class="hero-description" id="heroDescription">필요한 장비를 찾고, 가능한 시간을 확인하고, 바로 빌린다.</p>
             <div class="hero-actions">
-              <button class="primary-action" id="rentButton" type="button">대여하기 <span aria-hidden="true">→</span></button>
+              <button class="primary-action" id="rentButton" type="button">대여하기 (로그인)</button>
               <button class="secondary-button hero-return" id="heroReturnButton" type="button">반납 신청하기</button>
               <button class="qr-hero-button" id="qrButton" type="button"><svg class="qr-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 18h2v3h-2zM18 14h3v2h-3z"/></svg> 장비 QR 스캔</button>
               <a class="text-action" href="#guide">처음이신가요? <strong>이용 안내</strong></a>
             </div>
           </div>
           <div class="hero-watermark" aria-hidden="true"><img src="assets/ewha-logo.png" alt="" /></div>
-          <div class="hero-visual" aria-label="학생 확인 후 대여 신청 안내">
-            <div class="hero-visual-copy"><span>RENTAL SERVICE</span><strong>학생 확인 후<br />신청을 시작해요</strong><p>장비를 고른 뒤 이름·학번·학교 이메일을 확인합니다.</p></div>
-          </div>
         </div>
         <div class="trust-bar" aria-label="서비스 현황">
           <div><strong id="totalEquipment">48</strong><span>대여 장비</span></div>
-          <div><strong>6</strong><span>장비 카테고리</span></div>
+          <div><strong>최대 14일</strong><span>대여 기간 · 담당자 승인 후 수령</span></div>
           <div><strong>09–17시</strong><span>평일 수령 가능 · 공휴일 불가</span></div>
         </div>
       </section>
@@ -65,9 +64,9 @@
       <section class="equipment-section" id="equipment" aria-labelledby="equipmentTitle">
         <div class="section-heading">
           <div>
-            <p class="section-kicker">EQUIPMENT</p>
+            <p class="section-kicker">장비 목록</p>
             <h2 id="equipmentTitle">오늘, 무엇을 빌려볼까요?</h2>
-            <p>수업부터 동아리, 학교 행사까지 필요한 장비를 찾아보세요.</p>
+            <p>장비 종류와 대여 가능 여부를 확인하세요.</p>
           </div>
           <p class="result-summary" id="resultSummary" aria-live="polite"></p>
         </div>
@@ -92,31 +91,32 @@
           <p>다른 검색어나 카테고리를 선택해 보세요.</p>
           <button id="resetFilters" class="secondary-button" type="button">필터 초기화</button>
         </div>
+        <div class="wish-callout"><div><h3>찾는 장비가 없나요?</h3><p>수업이나 작업에 필요한 장비를 제안해주세요.</p></div><button class="secondary-button" type="button" data-open-wish>희망 장비 신청</button></div>
       </section>
 
       <section class="guide-section" id="guide" aria-labelledby="guideTitle">
         <div class="guide-intro">
-          <p class="section-kicker light">HOW IT WORKS</p>
-          <h2 id="guideTitle">대여부터 반납까지,<br />다섯 가지 단계면 돼요.</h2>
-          <p>복잡한 절차 없이, 학생증 하나면 준비 완료예요.</p>
+          <p class="section-kicker light">이용 안내</p>
+          <h2 id="guideTitle">신청부터 반납까지</h2>
+          <p>수령 전 승인 여부와 운영시간을 확인하세요.</p>
           <div class="prep-card">
             <span aria-hidden="true">✓</span>
             <div><strong>수령 전 준비해요</strong><p>본인 확인을 위한 학생증 또는 교직원증</p></div>
           </div>
         </div>
         <ol class="steps-list">
-          <li><span class="step-number">01</span><div class="step-icon" aria-hidden="true">⌕</div><div><strong>장비 찾기</strong><p>필요한 장비를 검색하고 재고를 확인해요.</p></div></li>
-          <li><span class="step-number">02</span><div class="step-icon" aria-hidden="true">✓</div><div><strong>신청하기</strong><p>대여 기간과 이용 목적을 입력해요.</p></div></li>
-          <li><span class="step-number">03</span><div class="step-icon" aria-hidden="true">○</div><div><strong>승인 기다리기</strong><p>담당자 확인 후 알림으로 결과를 알려드려요.</p></div></li>
-          <li><span class="step-number">04</span><div class="step-icon" aria-hidden="true">→</div><div><strong>수령하고 사용하기</strong><p>학생증을 들고 안내된 장소로 방문해요.</p></div></li>
-          <li><span class="step-number">05</span><div class="step-icon" aria-hidden="true">↵</div><div><strong>기한 내 반납하기</strong><p>구성품을 확인하고 약속한 시간까지 반납해요.</p></div></li>
+          <li><div><strong>장비 선택</strong><p>장비와 구성품을 확인합니다.</p></div></li>
+          <li><div><strong>대여 신청</strong><p>기간과 이용 목적을 입력합니다.</p></div></li>
+          <li><div><strong>승인 확인</strong><p>나의 대여에서 결과를 확인합니다.</p></div></li>
+          <li><div><strong>방문 수령</strong><p>학생증을 지참해 방문합니다.</p></div></li>
+          <li><div><strong>반납 신청</strong><p>구성품을 확인해 반납합니다.</p></div></li>
         </ol>
       </section>
 
       <section class="rentals-section" id="my-rentals" aria-labelledby="rentalsTitle">
         <div class="section-heading rentals-heading">
           <div>
-            <p class="section-kicker">MY RENTALS</p>
+            <p class="section-kicker">신청 내역</p>
             <h2 id="rentalsTitle">나의 대여</h2>
             <p>신청한 장비와 진행 상태를 한눈에 확인하세요.</p>
           </div>
@@ -142,9 +142,25 @@
       <div id="detailContent"></div>
     </dialog>
 
+    <dialog class="wish-dialog" id="wishDialog" aria-labelledby="wishTitle">
+      <div class="dialog-header"><div><p class="section-kicker">장비 제안</p><h2 id="wishTitle">희망 장비 신청</h2></div><button class="icon-button" type="button" data-close-wish aria-label="희망 장비 창 닫기">×</button></div>
+      <div class="wish-body">
+        <p class="wish-intro">수업이나 작업에 필요한 장비를 알려주세요. 신청 내용은 기자재 구매 검토에 참고하며, 구매가 확정되는 것은 아닙니다.</p>
+        <form id="wishForm" class="wish-form">
+          <div class="field"><label for="wishName">희망 장비명</label><input id="wishName" name="equipmentName" required maxlength="100" placeholder="예: 무선 핀 마이크" /></div>
+          <div class="field"><label for="wishCategory">장비 종류</label><select id="wishCategory" name="category"><option>카메라</option><option>빔프로젝터</option><option>TV 모니터</option><option>음향</option><option>조명</option><option>주변기기</option><option>기타</option></select></div>
+          <div class="field wish-wide"><label for="wishReason">필요한 이유</label><textarea id="wishReason" name="reason" required maxlength="500" placeholder="어떤 수업이나 작업에서 사용할 예정인가요?"></textarea></div>
+          <div class="field wish-wide"><label for="wishUrl">참고 링크 <small>선택</small></label><input id="wishUrl" name="referenceUrl" type="url" maxlength="1000" placeholder="https://" /></div>
+          <p class="form-error wish-wide" id="wishError" role="alert"></p>
+          <div class="wish-form-footer wish-wide"><span id="wishLoginHint">신청하려면 로그인이 필요합니다.</span><button class="primary-button" type="submit" id="wishSubmit">로그인하고 신청</button></div>
+        </form>
+        <section class="wish-board" aria-labelledby="wishBoardTitle"><h3 id="wishBoardTitle">학생들이 신청한 장비</h3><p>장비명·장비 종류·신청일만 공개됩니다. 이름과 연락처는 표시하지 않습니다.</p><div id="wishList" aria-live="polite"></div></section>
+      </div>
+    </dialog>
+
     <dialog class="equipment-picker-dialog" id="equipmentPickerDialog" aria-labelledby="equipmentPickerTitle">
       <div class="dialog-header"><div><p class="section-kicker">EQUIPMENT</p><h2 id="equipmentPickerTitle">대여할 장비를 선택하세요</h2></div><button class="icon-button close-equipment-picker" type="button" aria-label="장비 선택 닫기">×</button></div>
-      <div class="equipment-picker-body"><div class="picker-toolbar"><input id="equipmentPickerSearch" type="search" placeholder="장비명 또는 식별번호 검색" /></div><div class="picker-category-filters" id="equipmentPickerCategories" aria-label="대여 장비 카테고리"></div><div class="equipment-grid equipment-picker-grid" id="equipmentPickerGrid"></div></div>
+      <div class="equipment-picker-body"><div class="picker-toolbar"><label class="sr-only" for="equipmentPickerSearch">장비명 또는 식별번호 검색</label><input id="equipmentPickerSearch" type="search" placeholder="장비명 또는 식별번호 검색" /><button class="secondary-button picker-qr-button" id="pickerQrButton" type="button"><svg class="qr-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 18h2v3h-2zM18 14h3v2h-3z"/></svg>QR로 담기</button></div><div class="picker-category-filters" id="equipmentPickerCategories" aria-label="대여 장비 카테고리"></div><div class="equipment-grid equipment-picker-grid" id="equipmentPickerGrid"></div><button class="picker-cart-button" id="pickerCartButton" type="button">대여 바구니 보기 <span id="pickerCartCount">0</span></button></div>
     </dialog>
 
     <dialog class="basket-dialog" id="basketDialog" aria-labelledby="basketTitle">
@@ -208,16 +224,17 @@
       <div class="qr-body" id="qrBody">
         <p class="qr-intro">장비에 붙은 QR을 스캔하면 대여 또는 반납 화면에 장비가 바로 추가됩니다.</p>
         <div class="qr-reader" id="qrReader"><p class="qr-camera-fallback">카메라 권한을 허용하면 장비 QR을 스캔할 수 있어요.</p></div>
+        <label class="qr-file-upload" for="qrPhotoInput"><span>QR 사진으로 담기</span><input id="qrPhotoInput" type="file" accept="image/*" capture="environment" /></label>
         <div class="qr-manual"><label for="qrManualCode">식별코드 직접 입력</label><div><input id="qrManualCode" placeholder="예: CAM-2026-001" /><button class="secondary-button" id="qrManualButton" type="button">확인</button></div></div>
         <div id="qrResult" class="qr-result" aria-live="polite"></div>
       </div>
     </dialog>
 
     <div class="mobile-sticky-actions" aria-label="빠른 대여·반납">
-      <button class="mobile-rent-cta" id="mobileRentButton" type="button">대여하기</button>
+      <button class="mobile-rent-cta" id="mobileRentButton" type="button">대여하기 (로그인)</button>
       <button class="mobile-return-cta" id="mobileReturnButton" type="button">반납 신청하기</button>
     </div>
 
-    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <div class="toast" id="toast" role="status" aria-live="polite" popover="manual"></div>
   </body>
 </html>
