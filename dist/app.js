@@ -391,17 +391,17 @@ async function refreshRentalAvailability() {
     try {
       const result = await adapter.listRentalAvailability(toLocalIso(new Date()));
       if (!result.error && Array.isArray(result.data)) {
-        remoteSchedules = result.data.flatMap((request) => (request.rental_request_items || []).filter((entry) => !entry.returned_at).map((entry) => ({
+        remoteSchedules = result.data.map((entry) => ({
           equipmentId: entry.equipment_id,
-          startDate: request.start_date,
-          endDate: request.end_date,
-          status: request.status
-        })));
+          startDate: entry.start_date,
+          endDate: entry.end_date,
+          status: "예약"
+        }));
       }
     } catch (_) { /* Local schedules remain available as a fallback. */ }
   }
   const localSchedules = readStorage(storageKeys.applications, state.applications)
-    .filter((request) => (request.requestType || "대여") === "대여" && ["applied", "신청", "approved", "승인", "수령 대기", "일부 수령", "반납 대기", "renting", "대여 중"].includes(request.status))
+    .filter((request) => !request.remoteRequestId && (request.requestType || "대여") === "대여" && ["applied", "신청", "approved", "승인", "수령 대기", "일부 수령", "반납 대기", "renting", "대여 중"].includes(request.status))
     .map((request) => ({ equipmentId: request.equipmentId, startDate: request.startDate, endDate: request.endDate, status: request.status }));
   state.availabilitySchedules = [...remoteSchedules, ...localSchedules];
   state.availabilityLoaded = true;
@@ -411,7 +411,7 @@ async function refreshRentalAvailability() {
 
 function dateRangeHasRentalConflict(equipmentId, startDate, endDate) {
   return state.availabilitySchedules.some((rental) => rental.equipmentId === equipmentId
-    && ["applied", "신청", "approved", "승인", "수령 대기", "일부 수령", "반납 대기", "renting", "대여 중"].includes(rental.status)
+    && ["예약", "applied", "신청", "approved", "승인", "수령 대기", "일부 수령", "반납 대기", "renting", "대여 중"].includes(rental.status)
     && rental.startDate <= endDate && rental.endDate >= startDate);
 }
 
@@ -1463,7 +1463,10 @@ async function refreshOperatorApplications(profile) {
   if (result.error || !Array.isArray(result.data)) return;
   const remoteApplications = result.data.flatMap((request) => (request.rental_request_items || []).map((item) => {
     const linkedItem = equipment.find((entry) => entry.id === item.equipment_id);
-    const remoteStatus = item.returned_at ? "returned" : item.return_requested_at ? "return_hold" : item.checked_out_at ? "renting" : ({ "신청": "applied", "승인": "approved", "수령 대기": "approved", "일부 수령": "approved", "반납 대기": "return_hold", " 거절": "rejected", "거절": "rejected", "반납 확인 대기": "return_hold", "반납 완료": "returned", "취소": "cancelled" }[request.status] || request.status || "applied");
+    const parentStatus = normalizeRentalStatus(request.status);
+    const activeParent = ["renting", "return_hold"].includes(parentStatus);
+    const legacyCheckedOut = activeParent && !item.checked_out_at && linkedItem?.status === "대여 중";
+    const remoteStatus = item.returned_at ? "returned" : item.return_requested_at ? "return_hold" : item.checked_out_at || legacyCheckedOut ? "renting" : (linkedItem?.status === "승인 후 수령 대기" && activeParent ? "approved" : parentStatus);
     return { id: `REMOTE-${request.id}-${item.equipment_id}`, remoteRequestId: request.id, sourceRequestId: request.source_request_id, equipmentId: item.equipment_id, assetNo: item.asset_no_snapshot, name: item.equipment_name_snapshot, category: linkedItem?.category || "", symbol: linkedItem ? symbolForCategory(linkedItem.category) : "", color: linkedItem?.color || "#e8f1ec", requesterName: request.requester_name, requesterPhone: request.requester_phone, requesterEmail: request.requester_email, studentNumber: request.student_number, purpose: request.purpose, startDate: request.start_date, endDate: request.end_date, location: linkedItem?.location || "309호", status: remoteStatus, requestStatus: request.status, requestType: request.request_type || "대여", returnComponents: linkedItem?.components || [], checkedOutAt: item.checked_out_at, checkedOutBy: item.checked_out_by, returnRequestedAt: item.return_requested_at, returnedAt: item.returned_at, returnedBy: item.returned_by, reviewReason: request.note || "", createdAt: request.created_at };
   }));
   const remoteKeys = new Set();
@@ -1487,7 +1490,10 @@ async function refreshStudentRentalApplications(profile) {
   result.data.forEach((request) => {
     (request.rental_request_items || []).forEach((item) => {
       const linkedItem = equipment.find((entry) => entry.id === item.equipment_id);
-      const status = item.returned_at ? "returned" : item.return_requested_at ? "return_hold" : item.checked_out_at ? "renting" : normalizeRentalStatus(request.status);
+      const parentStatus = normalizeRentalStatus(request.status);
+      const activeParent = ["renting", "return_hold"].includes(parentStatus);
+      const legacyCheckedOut = activeParent && !item.checked_out_at && linkedItem?.status === "대여 중";
+      const status = item.returned_at ? "returned" : item.return_requested_at ? "return_hold" : item.checked_out_at || legacyCheckedOut ? "renting" : (linkedItem?.status === "승인 후 수령 대기" && activeParent ? "approved" : parentStatus);
       const remoteRental = {
         id: `REMOTE-${request.id}-${item.equipment_id}`,
         remoteRequestId: request.id,
@@ -2282,7 +2288,7 @@ async function submitApplication(event) {
     if (remoteResult.error) {
       const code = remoteResult.error.code || "";
       console.error("Supabase rental request save failed", { code, message: remoteResult.error.message });
-      showSaveError(code === "42501" ? "Supabase 권한 정책이 신청 저장을 막았어요. 관리자에게 알려주세요." : "Supabase에 신청을 저장하지 못했어요. 신청 내용은 유지되니 다시 시도해주세요.");
+      showSaveError(code === "23P01" ? "선택한 장비가 해당 기간에 이미 예약되어 있어요. 대여 날짜를 바꾸거나 바구니에서 장비를 다시 선택해주세요." : code === "42501" ? "Supabase 권한 정책이 신청 저장을 막았어요. 관리자에게 알려주세요." : "Supabase에 신청을 저장하지 못했어요. 신청 내용은 유지되니 다시 시도해주세요.");
       return;
     }
     remoteRequestId = remoteResult.data && remoteResult.data.id;
