@@ -97,6 +97,15 @@ const translations = {
 };
 function t(key) { return (translations[state.language] || translations.ko)[key] || translations.ko[key] || key; }
 const statusLabels = { applied: "신청 대기", approved: "수령 대기", renting: "대여 중", returned: "반납 완료", cancelled: "신청 취소" };
+const rentalStatusAliases = {
+  "신청": "applied", "신청 대기": "applied", "승인": "approved", "승인 후 수령 대기": "approved", "수령 대기": "approved", "일부 수령": "approved",
+  "대여 중": "renting", "대여중": "renting", "대여 완료": "renting", "반납 심사 중": "return_hold", "반납 대기": "return_hold", "반납 확인 대기": "return_hold",
+  "반납 완료": "returned", "거절": "rejected", "신청 거절": "rejected", "취소": "cancelled", "신청 취소": "cancelled"
+};
+function normalizeRentalStatus(value) {
+  const status = String(value || "").trim().replace(/\s+/g, " ");
+  return rentalStatusAliases[status] || status || "applied";
+}
 
 const demoRentals = [
   { id: "DEMO-1", equipmentId: "PRJ-01", name: "Epson 레이저 프로젝터", symbol: "PROJ", color:"#eef5f0", startDate: "2026-11-03", endDate: "2026-11-04", purpose: "전공 발표", location: "학생회관 1층 기자재실", status: "approved" },
@@ -1437,7 +1446,7 @@ async function refreshStudentRentalApplications(profile) {
   result.data.forEach((request) => {
     (request.rental_request_items || []).forEach((item) => {
       const linkedItem = equipment.find((entry) => entry.id === item.equipment_id);
-      const status = item.returned_at ? "returned" : item.return_requested_at ? "return_hold" : item.checked_out_at ? "renting" : ({ "신청": "applied", "승인": "approved", "수령 대기": "approved", "일부 수령": "approved", "반납 대기": "return_hold", "거절": "rejected", "반납 확인 대기": "return_hold", "반납 완료": "returned", "대여 중": "renting", "취소": "cancelled" }[request.status] || request.status || "applied");
+      const status = item.returned_at ? "returned" : item.return_requested_at ? "return_hold" : item.checked_out_at ? "renting" : normalizeRentalStatus(request.status);
       const remoteRental = {
         id: `REMOTE-${request.id}-${item.equipment_id}`,
         remoteRequestId: request.id,
@@ -2178,7 +2187,7 @@ function renderRentals() {
     String(rental.requesterEmail || "").trim().toLowerCase() === email &&
     String(rental.studentNumber || "").trim().toUpperCase() === studentNumber &&
     String(rental.requesterName || "").trim() === name
-  );
+  ).map((rental) => ({ ...rental, status: normalizeRentalStatus(rental.status) }));
   const extensionRequests = readStorage(storageKeys.extensions, []);
   const returnRequests = state.applications.filter((request) => request.requestType === "반납" && request.status !== "returned");
   const today = toLocalIso(new Date());
