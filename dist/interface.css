@@ -403,3 +403,82 @@
   }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
 }
+
+/* Catalogue revision: model-first cards, date search, compact opening and a table option. */
+.hero-inner { padding: 34px 0 30px !important; }
+.hero h1 { font-size: clamp(32px, 3.2vw, 44px) !important; line-height: 1.16 !important; }
+.hero-description { margin: 16px 0 18px !important; }
+.hero-actions { margin-top: 18px !important; }
+.equipment-section { padding-top: 36px !important; }
+.equipment-section > .equipment-grid:not(.list-view) { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; overflow: visible; padding: 0 0 12px; scroll-snap-type: none; }
+.equipment-grid:not(.list-view) .equipment-card { min-width: 0; flex: initial; }
+.equipment-grid:not(.list-view) .card-visual { height: 132px; min-height: 0; flex: 0 0 132px; }
+.equipment-grid:not(.list-view) .equipment-photo { inset: 12px; width: calc(100% - 24px); height: calc(100% - 24px); }
+.equipment-grid:not(.list-view) .card-body { padding: 12px; }
+.equipment-grid:not(.list-view) .card-body h3 { min-height: 0; margin: 3px 0 2px; font-size: 15px; line-height: 1.38; }
+.equipment-grid:not(.list-view) .model-category { color: #607166; font-size: 11px; }
+.equipment-grid:not(.list-view) .model-spec { display: -webkit-box; min-height: 1.3em; margin: 0; overflow: hidden; color: #69766e; font-size: 11px; line-height: 1.35; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
+.equipment-grid:not(.list-view) .card-review-row { min-height: 18px; margin: 2px 0; }
+.equipment-grid:not(.list-view) .card-meta { padding: 5px 0; font-size: 11px; }
+.equipment-grid:not(.list-view) .card-meta span { font-size: 11px; }
+.equipment-grid:not(.list-view) .card-rent-button { min-height: 36px; font-size: 12px; }
+.stock-badge { font-size: 10px !important; }
+.card-code { display: none !important; }
+.model-category { display: block; }
+.preferred-date-filter { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: #4e5c53; font-size: 13px; white-space: nowrap; }
+.preferred-date-filter input { min-width: 140px; min-height: 40px; padding: 4px 2px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 14px; }
+.equipment-view-tools { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: -8px 0 12px; color: #68766d; font-size: 12px; }
+.equipment-view-tools button { min-height: 34px; padding: 0 11px; border: 1px solid #dfe6e1; border-radius: 5px; background: #fff; color: #53645a; font-size: 12px; cursor: pointer; }
+.equipment-view-tools button.active { border-color: #00462a; background: #00462a; color: #fff; }
+.equipment-grid.list-view { display: block !important; overflow: visible !important; padding: 0 !important; }
+.equipment-table-wrap { overflow-x: auto; border: 1px solid #e2e8e3; border-radius: 7px; background: #fff; }
+.equipment-table { width: 100%; min-width: 660px; border-collapse: collapse; text-align: left; }
+.equipment-table th, .equipment-table td { padding: 10px 12px; border-bottom: 1px solid #edf0ed; font-size: 13px; vertical-align: middle; }
+.equipment-table th { color: #5c6a61; background: #f7f9f7; font-size: 11px; font-weight: 650; }
+.equipment-table tr:last-child td { border-bottom: 0; }
+.equipment-table td:nth-child(2) strong, .equipment-table td:nth-child(2) small { display: block; }
+.equipment-table td:nth-child(2) strong { color: #25342a; font-size: 14px; font-weight: 650; }
+.equipment-table td:nth-child(2) small { margin-top: 2px; color: #69766e; font-size: 11px; }
+.equipment-list-photo { width: 54px; height: 44px; object-fit: contain; }
+.model-unit-field { margin: 0 0 18px; }
+.model-unit-field select { width: 100%; min-height: 46px; padding: 8px 12px; border: 1px solid #d6dfd8; border-radius: 6px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; }
+.model-unit-field small { display: block; margin-top: 5px; color: #68766d; font-size: 12px; }
+.calendar-reservation-list { display: grid; gap: 3px; margin-top: 12px; padding: 10px 12px; border-left: 3px solid #759783; background: #f1f5f2; color: #4e5f54; }
+.calendar-reservation-list strong { font-size: 12px; }
+.calendar-reservation-list p { margin: 0; font-size: 12px; }
+.holiday-admin-button[hidden] { display: none !important; }
+@media (max-width: 1100px) {
+  .equipment-section > .equipment-grid:not(.list-view) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 850px) {
+  .hero-inner { padding: 26px 0 24px !important; }
+  .equipment-section > .equipment-grid:not(.list-view) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .preferred-date-filter { justify-content: space-between; }
+}
+@media (max-width: 620px) {
+  .hero-inner { padding: 20px 0 18px !important; }
+  .hero h1 { font-size: 29px !important; }
+  .hero-description { max-width: 260px !important; margin: 10px 0 12px !important; font-size: 13px !important; }
+  .hero-actions { margin-top: 12px !important; gap: 6px !important; }
+  .hero-actions .primary-action, .hero-actions .hero-return { min-height: 44px !important; font-size: 14px !important; }
+  .qr-hero-button { min-height: 36px !important; }
+  .trust-bar div, .trust-bar div:not(:first-child) { min-height: 65px !important; padding-top: 9px !important; padding-bottom: 9px !important; }
+  .equipment-section { padding-top: 24px !important; }
+  .equipment-section > .equipment-grid:not(.list-view) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .equipment-grid:not(.list-view) .card-visual { height: 98px; flex-basis: 98px; }
+  .equipment-grid:not(.list-view) .card-body { padding: 9px; }
+  .equipment-grid:not(.list-view) .card-body h3 { font-size: 13px; }
+  .equipment-grid:not(.list-view) .model-category, .equipment-grid:not(.list-view) .model-spec { font-size: 10px; }
+  .equipment-grid:not(.list-view) .card-meta { gap: 4px; font-size: 10px; }
+  .equipment-grid:not(.list-view) .card-meta span { font-size: 10px; }
+  .equipment-grid:not(.list-view) .card-rent-button { min-height: 32px; font-size: 11px; }
+  .search-panel { gap: 8px !important; }
+  .preferred-date-filter { width: 100%; min-height: 42px; }
+  .preferred-date-filter input { min-width: 0; }
+  .equipment-view-tools { margin: 0 0 8px; }
+  .equipment-table { min-width: 580px; }
+  .equipment-table th, .equipment-table td { padding: 8px; font-size: 11px; }
+  .equipment-list-photo { width: 42px; height: 36px; }
+  .calendar-reservation-list { padding: 8px; }
+  .calendar-reservation-list p { font-size: 11px; }
+}
