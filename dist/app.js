@@ -2126,7 +2126,9 @@ function submitExtensionRequest(event) {
   const reason = form.elements.reason.value.trim();
   const error = form.querySelector("#extensionError");
   if (!endDate || endDate <= pendingExtensionRental.endDate) { error.textContent = "현재 반납일 이후 날짜를 선택해주세요."; return; }
-  if (datesBetween(pendingExtensionRental.endDate, endDate).some(isClosedDate)) { error.textContent = "주말 및 지정 휴무일에는 반납할 수 없어요."; return; }
+  // Only the requested hand-in date must be an open day. An extension may
+  // span a weekend or holiday when the actual return date is a business day.
+  if (isClosedDate(endDate)) { error.textContent = "선택한 반납일이 주말 또는 지정 휴무일입니다. 다른 날짜를 선택해주세요."; return; }
   const requests = readStorage(storageKeys.extensions, []);
   if (requests.some((entry) => entry.rentalId === pendingExtensionRental.id && entry.status === "pending")) { error.textContent = "이미 연장 신청이 접수되어 있습니다."; return; }
   requests.unshift({ id: `EXT-${Date.now()}`, rentalId: pendingExtensionRental.id, requesterName: pendingExtensionRental.requesterName, requesterEmail: pendingExtensionRental.requesterEmail, studentNumber: pendingExtensionRental.studentNumber, equipmentName: pendingExtensionRental.name, assetNo: pendingExtensionRental.assetNo, currentEndDate: pendingExtensionRental.endDate, requestedEndDate: endDate, reason, status: "pending", createdAt: new Date().toISOString() });
