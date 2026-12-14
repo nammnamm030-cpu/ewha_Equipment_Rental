@@ -22,6 +22,29 @@
     isReady() {
       return this.state === "ready" && Boolean(this.client);
     },
+    async signUpStudent(profile, password) {
+      if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
+      return this.client.auth.signUp({
+        email: String(profile.email || "").trim().toLowerCase(),
+        password,
+        options: {
+          data: { full_name: String(profile.name || "").trim(), student_number: String(profile.studentNumber || "").trim().toUpperCase() },
+          emailRedirectTo: window.location.origin + window.location.pathname
+        }
+      });
+    },
+    async signInStudentByNumber(studentNumber, password) {
+      if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
+      const result = await this.client.functions.invoke("student-login-by-number", {
+        body: { studentNumber: String(studentNumber || "").trim().toUpperCase(), password }
+      });
+      if (result.error || !result.data?.access_token || !result.data?.refresh_token) {
+        return { data: null, error: result.error || new Error(result.data?.error || "학번 또는 비밀번호를 확인해주세요.") };
+      }
+      const sessionResult = await this.client.auth.setSession({ access_token: result.data.access_token, refresh_token: result.data.refresh_token });
+      if (sessionResult.error) return sessionResult;
+      return { ...sessionResult, data: { ...sessionResult.data, profile: result.data.profile } };
+    },
     async listEquipment() {
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
       var result = await this.client.from("equipment").select("id,equipment_type,spec,model_name,asset_no,status,storage_location,components,description,image_url,damage_history,status_reason,archived_at,disposed_at,created_at,updated_at").order("asset_no");
@@ -109,13 +132,15 @@
     },
     async listStudentRentalRequests(profile, requestIds) {
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
-      if (!profile || !Array.isArray(requestIds) || !requestIds.length) return { data: [], error: null };
-      return rpcWithTimeout(this.client.rpc("list_student_rental_requests", {
-        p_request_ids: [...new Set(requestIds)].slice(0, 100),
-        p_requester_name: String(profile.name || "").trim(),
-        p_requester_email: String(profile.email || "").trim().toLowerCase(),
-        p_student_number: String(profile.studentNumber || "").trim().toUpperCase()
-      }), 5000);
+      const sessionResult = await rpcWithTimeout(this.client.auth.getSession(), 5000);
+      const userId = sessionResult?.data?.session?.user?.id;
+      if (sessionResult?.error || !userId) return { data: [], error: sessionResult?.error || null };
+      return rpcWithTimeout(this.client.from("rental_requests")
+        .select("id,source_request_id,request_type,purpose,start_date,end_date,status,note,created_at,rental_request_items(request_id,equipment_id,asset_no_snapshot,equipment_name_snapshot,checked_out_at,checked_out_by,return_requested_at,returned_at,returned_by,processing_note)")
+        .eq("requester_id", userId)
+        .eq("request_type", "대여")
+        .order("created_at", { ascending: false })
+        .limit(200), 8000);
     },
     async updateRentalRequestStatus(requestId, status) {
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };

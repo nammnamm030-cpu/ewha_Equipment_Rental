@@ -1083,7 +1083,7 @@ async function submitStudentCheck(event) {
   const error = form.querySelector("#authError");
   const isOperatorLogin = elements.authDialog.dataset.next === "operator";
   const isOperatorAccount = isOperatorLogin || studentNumber.value === operatorStudentNumber;
-  const firstError = (authMode === "login" ? [studentNumber, { valid: password.length >= 4, message: "비밀번호를 4자 이상 입력해주세요." }] : [name, studentNumber, email, { valid: password.length >= 4, message: "비밀번호를 4자 이상 입력해주세요." }]).find((result) => !result.valid);
+  const firstError = (authMode === "login" ? [studentNumber, { valid: password.length >= 6, message: "비밀번호를 6자 이상 입력해주세요." }] : [name, studentNumber, email, { valid: password.length >= 6, message: "비밀번호를 6자 이상 입력해주세요." }]).find((result) => !result.valid);
   if (firstError) { error.textContent = firstError.message; return; }
   if (isOperatorAccount) {
     if (authMode !== "login" || studentNumber.value !== operatorStudentNumber) { error.textContent = "운영자 학번 또는 비밀번호를 확인해주세요."; return; }
@@ -1115,22 +1115,70 @@ async function submitStudentCheck(event) {
     else window.location.assign("admin.html");
     return;
   }
-  const accounts = readStorage(storageKeys.accounts, []);
+  const adapter = window.BorrowbomSupabase;
+  if (!adapter?.isReady()) { error.textContent = "계정 연결을 확인할 수 없습니다. 네트워크 연결 후 다시 시도해주세요."; return; }
+  const submit = form.querySelector("button[type=submit]");
+  submit.disabled = true;
   if (authMode === "signup") {
-    if (accounts.some((account) => account.studentNumber === studentNumber.value)) { error.textContent = "이미 가입된 학번입니다. 로그인해주세요."; return; }
-    accounts.push({ name: name.value, studentNumber: studentNumber.value, email: email.value, password });
-    writeStorage(storageKeys.accounts, accounts);
-    authMode = "login";
-    error.textContent = "회원가입이 완료되었습니다. 이제 로그인해주세요.";
-    openStudentCheck(elements.authDialog.dataset.next || "basket");
+    let result;
+    try { result = await adapter.signUpStudent({ name: name.value, studentNumber: studentNumber.value, email: email.value }, password); }
+    catch (_) { result = { error: new Error("계정 등록 요청에 실패했습니다.") }; }
+    submit.disabled = false;
+    if (result?.error) { error.textContent = "회원가입을 완료하지 못했습니다. 학번·학교 이메일이 이미 등록되었는지 확인해주세요."; return; }
+    if (result?.data?.session && result.data.user) {
+      const user = result.data.user;
+      const profile = { name: user.user_metadata?.full_name || name.value, studentNumber: String(user.user_metadata?.student_number || studentNumber.value).toUpperCase(), email: user.email, userId: user.id };
+      writeStorage(studentProfileKey, profile);
+      renderRentals(); closeDialog(elements.authDialog); await finishStudentLogin(profile);
+    } else {
+      authMode = "login";
+      const next = elements.authDialog.dataset.next || "basket";
+      openStudentCheck(next);
+      document.querySelector("#authError").textContent = "회원가입 요청이 접수되었습니다. 학교 이메일의 인증 링크를 누른 뒤 학번과 비밀번호로 로그인해주세요.";
+    }
     return;
   }
-  const account = accounts.find((entry) => entry.studentNumber === studentNumber.value && entry.password === password);
-  if (!account) { error.textContent = "학번 또는 비밀번호가 일치하지 않습니다. 처음 이용한다면 회원가입을 진행해주세요."; return; }
-  const profile = { name: account.name, studentNumber: account.studentNumber, email: account.email };
+  let loginResult;
+  try { loginResult = await adapter.signInStudentByNumber(studentNumber.value, password); }
+  catch (_) { loginResult = { error: new Error("로그인 요청에 실패했습니다.") }; }
+  if (loginResult?.error || !loginResult?.data?.user) {
+    const legacyAccount = readStorage(storageKeys.accounts, []).find((account) => String(account.studentNumber || "").trim().toUpperCase() === studentNumber.value && account.password === password);
+    if (legacyAccount && /@(ewhain\.net|ewha\.ac\.kr)$/i.test(String(legacyAccount.email || ""))) {
+      let migrationResult;
+      try { migrationResult = await adapter.signUpStudent({ name: legacyAccount.name, studentNumber: legacyAccount.studentNumber, email: legacyAccount.email }, password); }
+      catch (_) { migrationResult = { error: new Error("계정 연결에 실패했습니다.") }; }
+      submit.disabled = false;
+      if (!migrationResult?.error) {
+        authMode = "login";
+        const next = elements.authDialog.dataset.next || "basket";
+        openStudentCheck(next);
+        document.querySelector("#authError").textContent = "기존 계정을 학교 인증 계정으로 연결했습니다. 학교 이메일 인증 링크를 누른 뒤 다시 로그인해주세요.";
+        return;
+      }
+    }
+    submit.disabled = false;
+    error.textContent = loginResult?.error?.context?.body?.error || "학번 또는 비밀번호가 일치하지 않습니다. 학교 이메일 인증을 완료했는지도 확인해주세요.";
+    return;
+  }
+  const user = loginResult.data.user;
+  const verifiedProfile = loginResult.data.profile;
+  const verifiedStudentNumber = String(verifiedProfile?.studentNumber || user.app_metadata?.student_number || "").trim().toUpperCase();
+  const verifiedEmail = String(verifiedProfile?.email || user.email || "").trim().toLowerCase();
+  if (verifiedStudentNumber !== studentNumber.value || !/@(ewhain\.net|ewha\.ac\.kr)$/.test(verifiedEmail) || verifiedProfile?.userId && verifiedProfile.userId !== user.id) {
+    await adapter.client.auth.signOut(); submit.disabled = false;
+    error.textContent = "학교 이메일로 등록된 학생 계정을 확인할 수 없습니다."; return;
+  }
+  const profile = { name: verifiedProfile?.name || user.app_metadata?.full_name || user.user_metadata?.full_name || "학생", studentNumber: verifiedStudentNumber, email: verifiedEmail, userId: user.id };
   writeStorage(studentProfileKey, profile);
   renderRentals();
+  submit.disabled = false;
   closeDialog(elements.authDialog);
+  await finishStudentLogin(profile);
+}
+
+async function finishStudentLogin(profile) {
+  await refreshStudentRentalApplications(profile);
+  renderRentals();
   if (elements.authDialog.dataset.next === "basket") {
     renderBasket(); openDialog(elements.basketDialog); showToast(`${profile.name}님 안녕하세요. 대여 신청을 시작해주세요.`);
   } else if (elements.authDialog.dataset.next === "return") {
@@ -1236,6 +1284,7 @@ async function renderAdminQrInspection(item, profile) {
     await refreshRentalAvailability();
     renderRentals();
     let nextPickup = null;
+    let nextReturn = null;
     if (kind === "checkout") {
       const today = toLocalIso(new Date());
       nextPickup = state.applications
@@ -1245,19 +1294,26 @@ async function renderAdminQrInspection(item, profile) {
           const bSameRequest = b.remoteRequestId === rental.remoteRequestId ? 0 : 1;
           return aSameRequest - bSameRequest || String(a.startDate || "").localeCompare(String(b.startDate || "")) || String(a.createdAt || "").localeCompare(String(b.createdAt || ""));
         })[0] || null;
+    } else {
+      nextReturn = state.applications
+        .filter((entry) => (entry.requestType || "대여") === "대여" && entry.remoteRequestId && entry.checkedOutAt && !entry.returnedAt && ["renting", "return_hold", "대여 중", "반납 대기"].includes(entry.status))
+        .sort((a, b) => {
+          const aSameRequest = a.remoteRequestId === rental.remoteRequestId ? 0 : 1;
+          const bSameRequest = b.remoteRequestId === rental.remoteRequestId ? 0 : 1;
+          return aSameRequest - bSameRequest || String(a.endDate || "").localeCompare(String(b.endDate || "")) || String(a.createdAt || "").localeCompare(String(b.createdAt || ""));
+        })[0] || null;
     }
-    qrAdminOperation = nextPickup
-      ? { kind: "checkout", requestId: nextPickup.remoteRequestId, equipmentId: nextPickup.equipmentId, assetNo: nextPickup.assetNo, requesterName: nextPickup.requesterName }
+    const nextOperation = kind === "return" ? nextReturn : nextPickup;
+    qrAdminOperation = nextOperation
+      ? { kind, requestId: nextOperation.remoteRequestId, equipmentId: nextOperation.equipmentId, assetNo: nextOperation.assetNo, requesterName: nextOperation.requesterName }
       : null;
     const nextInstruction = kind === "return"
-      ? `<button class="primary-button" type="button" data-admin-qr-next>다음 QR 스캔</button>`
+      ? `${nextReturn ? `<p class="qr-admin-next-step">다음 반납 장비: <strong>${escapeHtml(nextReturn.requesterName || "-")}</strong><br/>${escapeHtml(nextReturn.name || "장비")} · 식별번호 ${escapeHtml(nextReturn.assetNo || "미등록")}</p>` : `<p class="qr-admin-empty">다음 반납 장비를 스캔할 수 있습니다.</p>`}<button class="primary-button" type="button" data-admin-qr-next>다음 QR 스캔</button>`
       : nextPickup
       ? `<p class="qr-admin-next-step">다음 대여자: <strong>${escapeHtml(nextPickup.requesterName || "-")}</strong><br/>다음 장비: <strong>${escapeHtml(nextPickup.name || "장비")}</strong> · 식별번호 ${escapeHtml(nextPickup.assetNo || "미등록")}</p><button class="primary-button" type="button" data-admin-qr-next>다음 대여자 QR 스캔</button>`
       : `<p class="qr-admin-empty">현재 수령 처리할 다음 대여자가 없습니다.</p><button class="secondary-button" type="button" data-admin-qr-next>닫기</button>`;
     elements.qrResult.innerHTML = `<section class="qr-admin-inspection"><strong>${escapeHtml(item.name)}</strong><span>식별번호 ${escapeHtml(item.assetNo || item.id)} · ${kind === "return" ? "반납 완료" : "대여 중"}</span><p>${kind === "return" ? "반납 시각과 처리 관리자 정보를 저장했습니다." : "실제 출고 시각과 처리 관리자 정보를 저장했습니다."}</p>${nextInstruction}</section>`;
     elements.qrResult.querySelector("[data-admin-qr-next]")?.addEventListener("click", () => {
-      if (kind !== "return" && !nextPickup) { closeDialog(elements.qrDialog); return; }
-      closeDialog(elements.qrDialog);
       void openQrDialog();
     });
     showToast(kind === "return" ? "장비 반납을 완료했습니다." : "장비 수령을 완료했습니다.");
@@ -1348,7 +1404,7 @@ async function renderQrResult(item) {
 
 async function openQrDialog() {
   qrHandled = false;
-  document.querySelector(".qr-intro").textContent = qrAutoAdd ? "QR을 스캔하거나 사진을 올리면 장비가 대여 바구니에 바로 담깁니다. 일정은 바구니에서 변경할 수 있어요." : qrAdminOperation?.kind === "checkout" ? `다음 수령 대상: ${qrAdminOperation.requesterName || "대여자"} · ${qrAdminOperation.assetNo || "장비 QR"}` : "장비의 QR을 스캔하거나 QR 사진을 선택해 대여·반납할 장비를 확인하세요.";
+  document.querySelector(".qr-intro").textContent = qrAutoAdd ? "QR을 스캔하거나 사진을 올리면 장비가 대여 바구니에 바로 담깁니다. 일정은 바구니에서 변경할 수 있어요." : qrAdminOperation?.kind === "checkout" ? `다음 수령 대상: ${qrAdminOperation.requesterName || "대여자"} · ${qrAdminOperation.assetNo || "장비 QR"}` : qrAdminOperation?.kind === "return" ? `다음 반납 대상: ${qrAdminOperation.requesterName || "대여자"} · ${qrAdminOperation.assetNo || "장비 QR"}` : "장비의 QR을 스캔하거나 QR 사진을 선택해 대여·반납할 장비를 확인하세요.";
   document.querySelector("#qrPhotoInput").value = "";
   openDialog(elements.qrDialog);
   elements.qrResult.innerHTML = "";
@@ -1484,16 +1540,13 @@ async function refreshOperatorApplications(profile) {
 async function refreshStudentRentalApplications(profile) {
   const adapter = window.BorrowbomSupabase;
   if (!profile || !adapter?.isReady()) return false;
-  const requestIds = [...new Set(state.applications
-    .filter((entry) => entry.remoteRequestId
-      && String(entry.requesterName || "").trim().toLowerCase() === String(profile.name || "").trim().toLowerCase()
-      && String(entry.requesterEmail || "").trim().toLowerCase() === String(profile.email || "").trim().toLowerCase()
-      && String(entry.studentNumber || "").trim().toUpperCase() === String(profile.studentNumber || "").trim().toUpperCase())
-    .map((entry) => entry.remoteRequestId))];
-  if (!requestIds.length) return false;
-  const result = await adapter.listStudentRentalRequests(profile, requestIds);
-  if (result.error || !Array.isArray(result.data) || !result.data.length) return false;
+  const result = await adapter.listStudentRentalRequests(profile, []);
+  if (result.error || !Array.isArray(result.data)) return false;
   const newlyApproved = new Set();
+  const remoteIds = new Set(result.data.map((request) => String(request.id)));
+  const profileMatches = (entry) =>
+    String(entry.requesterEmail || "").trim().toLowerCase() === String(profile.email || "").trim().toLowerCase()
+    && String(entry.studentNumber || "").trim().toUpperCase() === String(profile.studentNumber || "").trim().toUpperCase();
   result.data.forEach((request) => {
     (request.rental_request_items || []).forEach((item) => {
       const linkedItem = equipment.find((entry) => entry.id === item.equipment_id);
@@ -1536,6 +1589,10 @@ async function refreshStudentRentalApplications(profile) {
       else state.applications.unshift(remoteRental);
     });
   });
+  // Auth-backed rows are authoritative across devices. Keep unrelated and
+  // still-local legacy entries, while removing stale cached rows for requests
+  // that no longer exist for this signed-in student.
+  state.applications = state.applications.filter((entry) => !entry.remoteRequestId || !profileMatches(entry) || remoteIds.has(String(entry.remoteRequestId)));
   writeStorage(storageKeys.applications, state.applications);
   if (newlyApproved.size) showToast(newlyApproved.size === 1 ? "운영자가 대여 신청을 승인했어요." : `대여 신청 ${newlyApproved.size}건이 승인되었어요.`, { centered: true });
   return true;
@@ -2446,6 +2503,7 @@ function renderRentals() {
     elements.headerProfile.innerHTML = profile ? `<span>${escapeHtml(profile.name || "")}님</span><button class="header-logout" type="button">로그아웃</button>` : "";
   }
   elements.headerProfile?.querySelector(".header-logout")?.addEventListener("click", () => {
+    void window.BorrowbomSupabase?.client?.auth.signOut();
     localStorage.removeItem(studentProfileKey);
     closeDialog(elements.equipmentPickerDialog); closeDialog(elements.basketDialog); closeDialog(elements.returnDialog);
     renderRentals(); showToast("로그아웃되었습니다.");
@@ -2670,8 +2728,33 @@ function openNavigationModal(name) {
     renderRentals();
     copySectionIntoModal("#my-rentals", document.querySelector("#rentalsDialogBody"));
     openDialog(document.querySelector("#rentalsDialog"));
-    startStudentRentalRefresh(readStudentProfile());
+    const profile = readStudentProfile();
+    if (profile) {
+      void refreshStudentRentalApplications(profile).then((changed) => {
+        if (!changed) return;
+        renderRentals();
+        copySectionIntoModal("#my-rentals", document.querySelector("#rentalsDialogBody"));
+      });
+      startStudentRentalRefresh(profile);
+    }
   }
+}
+
+async function restoreStudentAuthSession() {
+  const adapter = window.BorrowbomSupabase;
+  if (!adapter?.isReady()) return;
+  try {
+    const { data, error } = await adapter.client.auth.getSession();
+    const user = data?.session?.user;
+    if (error || !user || user.app_metadata?.role === "admin") return;
+    const studentNumber = String(user.app_metadata?.student_number || user.user_metadata?.student_number || "").trim().toUpperCase();
+    const email = String(user.email || "").trim().toLowerCase();
+    if (!studentNumber || !/@(ewhain\.net|ewha\.ac\.kr)$/.test(email)) return;
+    const profile = { name: user.app_metadata?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || "학생", studentNumber, email, userId: user.id };
+    writeStorage(studentProfileKey, profile);
+    await refreshStudentRentalApplications(profile);
+    renderRentals();
+  } catch (_) { /* Keep the last local view if session restoration is offline. */ }
 }
 
 async function openWishDialog() {
@@ -2951,6 +3034,7 @@ removeEnglishSectionKickers(document);
 renderRentals();
 updateBasketCount();
 equipmentInitialization = initializeSupabaseEquipment();
+void equipmentInitialization.then(restoreStudentAuthSession);
 let headerCompactFrame = 0;
 window.addEventListener("scroll", () => {
   if (headerCompactFrame) return;
