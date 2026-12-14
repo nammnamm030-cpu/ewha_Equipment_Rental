@@ -897,8 +897,8 @@ function renderBasket() {
         <p class="form-error" id="purposeError" role="alert"></p>
       </div>
       <div class="basket-summary"><span>신청 장비</span><strong>${items.length}개</strong></div>
-      <button class="primary-button submit-application" type="submit" disabled>대여 신청 완료하기</button>
       <p class="application-ready-hint" id="applicationReadyHint" aria-live="polite"></p>
+      <button class="primary-button submit-application" type="submit" disabled>대여 신청 완료하기</button>
       <p class="basket-notice">신청 후 담당자 승인이 필요하며, 결과는 나의 대여에서 확인할 수 있어요.</p>
     </form>`;
   const applicationForm = elements.basketBody.querySelector("#applicationForm");
@@ -1828,6 +1828,8 @@ async function submitApplication(event) {
     if (confirmList) confirmList.innerHTML = confirmationItems || '<p class="approval-empty">확인할 장비가 없습니다.</p>';
     const confirmText = elements.rentalConfirmDialog?.querySelector(".confirm-body p");
     if (confirmText) confirmText.textContent = "신청할 장비와 대여 기간을 확인해주세요.";
+    const confirmError = elements.rentalConfirmDialog?.querySelector("#confirmRentalError");
+    if (confirmError) confirmError.textContent = "";
     openRentalConfirmation();
     return;
   }
@@ -1840,34 +1842,48 @@ async function submitApplication(event) {
     item: equipment.find((equipmentItem) => equipmentItem.id === entry.equipmentId)
   })).filter((entry) => entry.item);
   const adapter = window.BorrowbomSupabase;
+  const confirmError = elements.rentalConfirmDialog?.querySelector("#confirmRentalError");
+  const confirmButton = document.querySelector("#confirmRentalButton");
+  const showSaveError = (message) => {
+    submitButton.disabled = false;
+    submitButton.textContent = "대여 신청 완료하기";
+    error.textContent = message;
+    if (confirmError && elements.rentalConfirmDialog.open) confirmError.textContent = message;
+    if (confirmButton) { confirmButton.disabled = false; confirmButton.textContent = "확인하고 신청하기"; }
+  };
+  if (!requestItems.length) {
+    showSaveError("대여 바구니에 신청할 장비가 없습니다. 장비를 다시 담아주세요.");
+    return;
+  }
+  if (!adapter?.isReady()) {
+    showSaveError("Supabase 연결이 준비되지 않아 신청을 저장하지 못했어요. 인터넷 연결을 확인하고 다시 시도해주세요.");
+    return;
+  }
+  const startDate = requestItems.map((entry) => entry.startDate).sort()[0];
+  const endDate = requestItems.map((entry) => entry.endDate).sort().slice(-1)[0];
   let remoteRequestId = null;
-  if (adapter && adapter.isReady() && requestItems.length) {
-    const startDate = requestItems.map((entry) => entry.startDate).sort()[0];
-    const endDate = requestItems.map((entry) => entry.endDate).sort().slice(-1)[0];
-    try {
-      const remoteResult = await adapter.createRentalRequest({
-        purpose,
-        requesterName: studentDetails.name,
-        requesterPhone: studentDetails.phone,
-        requesterEmail: studentDetails.email,
-        studentNumber: studentDetails.studentNumber,
-        startDate,
-        endDate,
-        items: requestItems.map((entry) => ({ equipmentId: entry.item.id, assetNo: entry.item.assetNo || entry.assetNo || entry.item.id, name: entry.item.name }))
-      });
-      if (remoteResult.error) {
-        submitButton.disabled = false;
-        submitButton.textContent = "대여 신청 완료하기";
-        error.textContent = "Supabase에 신청을 저장하지 못했어요. 잠시 후 다시 시도해주세요.";
-        return;
-      }
-      remoteRequestId = remoteResult.data && remoteResult.data.id;
-    } catch (_) {
-      submitButton.disabled = false;
-      submitButton.textContent = "대여 신청 완료하기";
-      error.textContent = "Supabase 연결 중 문제가 발생했어요. 신청 내용은 유지됩니다.";
+  try {
+    const remoteResult = await adapter.createRentalRequest({
+      purpose,
+      requesterName: studentDetails.name,
+      requesterPhone: studentDetails.phone,
+      requesterEmail: studentDetails.email,
+      studentNumber: studentDetails.studentNumber,
+      startDate,
+      endDate,
+      items: requestItems.map((entry) => ({ equipmentId: entry.item.id, assetNo: entry.item.assetNo || entry.assetNo || entry.item.id, name: entry.item.name }))
+    });
+    if (remoteResult.error) {
+      const code = remoteResult.error.code || "";
+      console.error("Supabase rental request save failed", { code, message: remoteResult.error.message });
+      showSaveError(code === "42501" ? "Supabase 권한 정책이 신청 저장을 막았어요. 관리자에게 알려주세요." : "Supabase에 신청을 저장하지 못했어요. 신청 내용은 유지되니 다시 시도해주세요.");
       return;
     }
+    remoteRequestId = remoteResult.data && remoteResult.data.id;
+  } catch (saveError) {
+    console.error("Supabase rental request save failed", saveError);
+    showSaveError("Supabase 연결 중 문제가 생겨 신청을 저장하지 못했어요. 신청 내용은 유지되니 다시 시도해주세요.");
+    return;
   }
   const timestamp = Date.now();
   const newApplications = requestItems.map((entry, index) => {
@@ -1887,11 +1903,10 @@ async function submitApplication(event) {
   writeStorage(storageKeys.cart, state.cart);
   updateBasketCount();
   renderRentals();
+  closeDialog(elements.rentalConfirmDialog);
   closeDialog(elements.basketDialog);
   document.querySelector("#my-rentals").scrollIntoView({ behavior: "smooth", block: "start" });
-  const mailNotice = adapter && adapter.isReady()
-    ? `알림 메일은 ${studentDetails.email}로 notification_outbox에 기록되어 Edge Function이 발송해요.`
-    : `Supabase 연결 후 ${studentDetails.email}로 notification_outbox·Edge Function 메일이 발송됩니다.`;
+  const mailNotice = `알림 메일은 ${studentDetails.email}로 notification_outbox에 기록되어 Edge Function이 발송해요.`;
   showToast(`대여 신청 ${newApplications.length}건이 접수되었어요. ${mailNotice}`);
 }
 
@@ -2270,6 +2285,7 @@ document.querySelectorAll("#rentalConfirmDialog .close-confirm").forEach((button
 });
 document.querySelector("#confirmRentalButton")?.addEventListener("click", async (event) => {
   event.preventDefault();
+  const confirmButton = event.currentTarget;
   const form = pendingApplicationForm;
   if (!form) {
     returnToBasketFromConfirmation();
@@ -2278,8 +2294,13 @@ document.querySelector("#confirmRentalButton")?.addEventListener("click", async 
   }
   pendingApplicationForm = null;
   form.dataset.confirmed = "true";
-  returnToBasketFromConfirmation();
+  confirmButton.disabled = true;
+  confirmButton.textContent = "Supabase에 저장 중…";
   await submitApplication({ preventDefault() {}, currentTarget: form });
+  if (elements.rentalConfirmDialog.open && confirmButton.isConnected) {
+    confirmButton.disabled = false;
+    if (confirmButton.textContent === "Supabase에 저장 중…") confirmButton.textContent = "확인하고 신청하기";
+  }
 });
 elements.rentalConfirmDialog?.addEventListener("cancel", (event) => { event.preventDefault(); returnToBasketFromConfirmation(); });
 document.querySelector("#extensionForm")?.addEventListener("submit", submitExtensionRequest);

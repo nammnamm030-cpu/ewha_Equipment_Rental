@@ -200,6 +200,12 @@
   .basket-dialog[open] { display: flex; flex-direction: column; box-sizing: border-box; width: min(650px, calc(100vw - 32px)); height: min(86svh, 780px); max-height: calc(100svh - 24px); margin: auto; overflow: hidden; }
   .basket-dialog > .dialog-header { flex: 0 0 auto; }
   .basket-body { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+  #applicationForm .submit-application { position: sticky; z-index: 8; bottom: 0; width: 100%; min-height: 56px; margin: 12px 0 calc(env(safe-area-inset-bottom) + 8px); touch-action: manipulation; box-shadow: 0 -8px 16px rgb(255 255 255 / 92%); }
+  #rentalConfirmDialog[open] { box-sizing: border-box; max-height: calc(100dvh - 24px); overflow: hidden; }
+  #rentalConfirmDialog .confirm-body { max-height: calc(100dvh - 100px); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  #rentalConfirmDialog .confirm-actions { position: sticky; z-index: 5; bottom: 0; display: grid; grid-template-columns: minmax(0,.8fr) minmax(0,1.2fr); gap: 8px; padding: 10px 0 calc(8px + env(safe-area-inset-bottom)); background: #fff; }
+  #rentalConfirmDialog .confirm-actions button { min-width: 0; min-height: 50px; padding: 0 10px; touch-action: manipulation; }
+  #confirmRentalError { overflow-wrap: anywhere; }
   .equipment-picker-dialog > .dialog-header, .picker-dialog-footer { flex: 0 0 auto; }
   .equipment-picker-dialog > .dialog-header { position: relative; top: auto; }
   .equipment-picker-body { box-sizing: border-box; flex: 1 1 auto; min-height: 0; min-width: 0; padding: 24px 28px 20px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; }

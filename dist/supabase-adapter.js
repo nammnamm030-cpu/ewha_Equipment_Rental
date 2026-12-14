@@ -55,33 +55,24 @@
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
       var sessionResult = await this.client.auth.getSession();
       var userId = sessionResult && sessionResult.data && sessionResult.data.session ? sessionResult.data.session.user.id : null;
-      var requestPayload = {
-        requester_id: userId,
-        requester_name: payload.requesterName,
-        requester_email: payload.requesterEmail,
-        student_number: payload.studentNumber,
-        requester_phone: payload.requesterPhone,
-        purpose: payload.purpose,
-        start_date: payload.startDate,
-        end_date: payload.endDate,
-        status: "신청",
-        request_type: payload.requestType || "대여",
-        return_components_confirmed: Boolean(payload.returnComponentsConfirmed)
-      };
       var requestId = global.crypto && typeof global.crypto.randomUUID === "function" ? global.crypto.randomUUID() : createFallbackUuid();
-      requestPayload.id = requestId;
-      var requestResult = await this.client.from("rental_requests").insert(requestPayload);
-      if (requestResult.error) return { data: null, error: requestResult.error };
-      var itemRows = payload.items.map(function (item) {
-        return {
-          request_id: requestId,
-          equipment_id: item.equipmentId,
-          asset_no_snapshot: item.assetNo,
-          equipment_name_snapshot: item.name
-        };
+      var requestResult = await this.client.rpc("create_rental_request", {
+        p_request_id: requestId,
+        p_requester_id: userId,
+        p_requester_name: payload.requesterName,
+        p_requester_email: payload.requesterEmail,
+        p_requester_phone: payload.requesterPhone,
+        p_student_number: payload.studentNumber,
+        p_purpose: payload.purpose,
+        p_start_date: payload.startDate,
+        p_end_date: payload.endDate,
+        p_request_type: payload.requestType || "대여",
+        p_return_components_confirmed: Boolean(payload.returnComponentsConfirmed),
+        p_items: payload.items.map(function (item) {
+          return { equipmentId: item.equipmentId, assetNo: item.assetNo, name: item.name };
+        })
       });
-      var itemsResult = await this.client.from("rental_request_items").insert(itemRows);
-      if (itemsResult.error) return { data: null, error: itemsResult.error };
+      if (requestResult.error) return { data: null, error: requestResult.error };
       return { data: { id: requestId }, error: null };
     },
     async listMyRentalRequests() {
