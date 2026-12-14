@@ -39,32 +39,28 @@
     </header>
 
     <main id="main-content">
-      <section class="hero" id="home" aria-labelledby="heroTitle">
+      <section class="hero" id="home" aria-label="장비 대여 빠른 메뉴">
         <div class="hero-inner">
           <div class="hero-copy">
-            <h1 id="heroTitle"><span>이화여자대학교 조형예술대학</span><span>장비 대여</span></h1>
             <div class="hero-actions">
-              <button class="primary-action quick-menu-action" id="rentButton" type="button"><svg class="quick-menu-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m3 8 9-5 9 5v11H3zM3 8l9 5 9-5M12 13v6m-4-9 4 2 4-2"/></svg><span class="quick-menu-desktop-label">대여하기 (로그인)</span><span class="quick-menu-mobile-label">대여하기</span></button>
-              <button class="secondary-button hero-return quick-menu-action" id="heroReturnButton" type="button"><svg class="quick-menu-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-2"/></svg><span class="quick-menu-desktop-label">반납 신청하기</span><span class="quick-menu-mobile-label">반납하기</span></button>
-              <button class="qr-hero-button quick-menu-action" id="qrButton" type="button"><svg class="quick-menu-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 18h2v3h-2zM18 14h3v2h-3z"/></svg><span class="quick-menu-desktop-label">장비 QR 스캔</span><span class="quick-menu-mobile-label">QR 스캔</span></button>
-              <button class="text-action" type="button" data-nav-modal="guide">처음이신가요? <strong>이용 안내</strong></button>
+              <button class="primary-action" id="rentButton" type="button"><svg class="hero-menu-icon rent-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5zM4.5 7.7 12 12l7.5-4.3M12 12v8.5M8 5.3l8 4.6"/></svg><span>대여하기</span></button>
+              <button class="secondary-button hero-return" id="heroReturnButton" type="button"><svg class="hero-menu-icon return-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6M20 6v4"/></svg><span>반납하기</span></button>
+              <button class="qr-hero-button" id="qrButton" type="button"><svg class="hero-menu-icon qr-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 18h2v3h-2zM18 14h3v2h-3z"/></svg><span>QR 스캔</span></button>
+              <button class="text-action" type="button" data-nav-modal="guide">이용 안내</button>
             </div>
           </div>
-          <div class="hero-watermark" aria-hidden="true"><img src="assets/ewha-logo.png" alt="" /></div>
         </div>
         <div class="trust-bar" aria-label="서비스 현황">
           <div><strong>대여 장소</strong><span>서양화과 사무실 302호 / 기자재실 309호</span></div>
           <div><strong>평일 09–17시</strong><span>수령·반납 가능 · 점심 12–13시 · 공휴일 불가</span></div>
-          <div class="trust-guide"><button class="trust-guide-action" type="button" data-nav-modal="guide">이용 안내</button></div>
         </div>
       </section>
 
       <section class="equipment-section" id="equipment" aria-labelledby="equipmentTitle">
         <div class="section-heading">
           <div>
-            <div class="equipment-title-line"><h2 id="equipmentTitle" tabindex="-1">장비 목록</h2><span class="equipment-total"><strong id="totalEquipment">48</strong>개 모델</span></div>
+            <div class="equipment-title-line"><h2 id="equipmentTitle" tabindex="-1">장비 목록</h2></div>
           </div>
-          <p class="result-summary" id="resultSummary" aria-live="polite"></p>
         </div>
 
         <div class="search-panel" role="search">
@@ -75,7 +71,7 @@
           </label>
           <label class="preferred-date-filter" for="availabilityDate"><span>희망 대여 날짜</span><input id="availabilityDate" type="date" aria-label="희망 대여 날짜" /></label>
         </div>
-        <div class="equipment-view-tools" role="group" aria-label="장비 목록 보기 방식"><span>보기</span><button type="button" data-equipment-view="cards" class="active" aria-pressed="true">사진 카드</button><button type="button" data-equipment-view="list" aria-pressed="false">간결한 목록</button></div>
+        <div class="equipment-view-tools" role="group" aria-label="장비 목록 보기 방식"><span>보기</span><button type="button" data-equipment-view="cards" class="active" aria-label="사진 카드 보기" title="사진 카드 보기" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg><span>사진 카드</span></button><button type="button" data-equipment-view="list" aria-label="간결한 목록 보기" title="간결한 목록 보기" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>간결한 목록</span></button></div>
         <div class="category-filters" id="categoryFilters" aria-label="장비 카테고리"></div>
         <div class="equipment-grid" id="equipmentGrid"></div>
         <div class="empty-state" id="emptyState" hidden>
@@ -205,6 +201,11 @@
     <dialog class="confirm-dialog" id="rentalConfirmDialog" aria-labelledby="rentalConfirmTitle">
       <div class="dialog-header"><div><p class="section-kicker">CHECK SCHEDULE</p><h2 id="rentalConfirmTitle">대여 시간을 확인해주세요</h2></div><button class="icon-button close-confirm" type="button" aria-label="확인 창 닫기">×</button></div>
       <div class="confirm-body"><p>신청할 장비와 대여 기간을 확인해주세요.</p><div class="confirm-equipment-list" id="confirmEquipmentList" aria-live="polite"></div><p class="form-error" id="confirmRentalError" role="alert"></p><div class="confirm-actions"><button class="secondary-button close-confirm" type="button">다시 확인</button><button class="primary-button" id="confirmRentalButton" type="button">확인하고 신청하기</button></div></div>
+    </dialog>
+
+    <dialog class="confirm-dialog" id="pickupConfirmDialog" aria-labelledby="pickupConfirmTitle">
+      <div class="dialog-header"><div><p class="section-kicker">PICKUP CONFIRMATION</p><h2 id="pickupConfirmTitle">수령 장비를 확인해주세요</h2></div><button class="icon-button close-pickup-confirm" type="button" aria-label="수령 확인 창 닫기">×</button></div>
+      <div class="confirm-body"><p>실제로 전달한 대여자·장비·수량을 확인한 뒤 처리합니다.</p><ul id="pickupConfirmList"></ul><p class="form-error" id="pickupConfirmError" role="alert"></p><div class="confirm-actions"><button class="secondary-button close-pickup-confirm" type="button">취소</button><button class="primary-button" id="pickupConfirmSubmit" type="button">수령 확인</button></div></div>
     </dialog>
 
     <dialog class="confirm-dialog" id="extensionDialog" aria-labelledby="extensionTitle">

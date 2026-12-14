@@ -56,6 +56,22 @@
       var sessionResult = await this.client.auth.getSession();
       var userId = sessionResult && sessionResult.data && sessionResult.data.session ? sessionResult.data.session.user.id : null;
       var requestId = global.crypto && typeof global.crypto.randomUUID === "function" ? global.crypto.randomUUID() : createFallbackUuid();
+      if (payload.requestType === "반납" && payload.sourceRequestId) {
+        var returnResult = await this.client.rpc("create_rental_return_request", {
+          p_request_id: requestId,
+          p_source_request_id: payload.sourceRequestId,
+          p_requester_id: userId,
+          p_requester_name: payload.requesterName,
+          p_requester_email: payload.requesterEmail,
+          p_requester_phone: payload.requesterPhone,
+          p_student_number: payload.studentNumber,
+          p_purpose: payload.purpose,
+          p_start_date: payload.startDate,
+          p_end_date: payload.endDate,
+          p_items: payload.items.map(function (item) { return { equipmentId: item.equipmentId, assetNo: item.assetNo, name: item.name }; })
+        });
+        return returnResult.error ? { data: null, error: returnResult.error } : { data: { id: requestId }, error: null };
+      }
       var requestResult = await this.client.rpc("create_rental_request", {
         p_request_id: requestId,
         p_requester_id: userId,
@@ -77,16 +93,24 @@
     },
     async listMyRentalRequests() {
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
-      return this.client.from("rental_requests").select("id,requester_name,requester_email,requester_phone,student_number,request_type,return_components_confirmed,purpose,start_date,end_date,status,note,created_at,rental_request_items(request_id,equipment_id,asset_no_snapshot,equipment_name_snapshot)").order("created_at", { ascending: false });
+      return this.client.from("rental_requests").select("id,source_request_id,requester_name,requester_email,requester_phone,student_number,request_type,return_components_confirmed,purpose,start_date,end_date,status,note,created_at,rental_request_items(request_id,equipment_id,asset_no_snapshot,equipment_name_snapshot,checked_out_at,checked_out_by,return_requested_at,returned_at,returned_by,processing_note)").order("created_at", { ascending: false });
     },
     async listStudentRentalRequests(profile) {
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
-      var query = this.client.from("rental_requests").select("id,requester_name,requester_email,requester_phone,student_number,request_type,return_components_confirmed,purpose,start_date,end_date,status,note,created_at,rental_request_items(request_id,equipment_id,asset_no_snapshot,equipment_name_snapshot)").eq("request_type", "대여").eq("requester_name", String(profile.name || "").trim()).eq("requester_email", String(profile.email || "").trim().toLowerCase()).eq("student_number", String(profile.studentNumber || "").trim().toUpperCase());
+      var query = this.client.from("rental_requests").select("id,requester_name,requester_email,requester_phone,student_number,request_type,return_components_confirmed,purpose,start_date,end_date,status,note,created_at,rental_request_items(request_id,equipment_id,asset_no_snapshot,equipment_name_snapshot,checked_out_at,checked_out_by,return_requested_at,returned_at,returned_by,processing_note)").eq("request_type", "대여").eq("requester_name", String(profile.name || "").trim()).eq("requester_email", String(profile.email || "").trim().toLowerCase()).eq("student_number", String(profile.studentNumber || "").trim().toUpperCase());
       return query.order("created_at", { ascending: false });
     },
     async updateRentalRequestStatus(requestId, status) {
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
       return this.client.from("rental_requests").update({ status: status }).eq("id", requestId).select("id,status").single();
+    },
+    async checkoutRentalItems(requestId, equipmentIds) {
+      if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
+      return this.client.rpc("admin_checkout_rental_items", { p_request_id: requestId, p_equipment_ids: equipmentIds });
+    },
+    async completeRentalItemReturns(requestId, equipmentIds) {
+      if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
+      return this.client.rpc("admin_complete_rental_item_returns", { p_request_id: requestId, p_equipment_ids: equipmentIds });
     },
     async updateEquipmentStatus(equipmentId, status, reason) {
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };

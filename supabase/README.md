@@ -5,7 +5,8 @@
 1. 실제 Supabase 프로젝트를 생성하고 프로젝트 URL과 **anon public key**를 확인합니다.
 2. Supabase SQL Editor에서 `migrations/001_initial_schema.sql`을 전체 실행합니다.
 3. 그 다음 `seed.sql`을 실행하면 CSV 원본의 72개 장비가 `asset_no`를 기준으로 upsert됩니다. 반복 실행해도 중복 생성이 없습니다.
-4. `supabase-config.js.example`을 `equipment-rental/dist/supabase-config.js`로 복사하고 아래 값을 채웁니다.
+4. 기존 운영 데이터가 있는 경우 `migrations/20261215090000_item_state_and_admin_processing.sql`을 001 이후에 적용합니다. 장비별 수령·반납 시각/처리자, 반납 원본 신청 연결, 관리자용 원자적 RPC와 RLS 정책을 추가하며 기존 행은 삭제하지 않습니다.
+5. `supabase-config.js.example`을 `equipment-rental/dist/supabase-config.js`로 복사하고 아래 값을 채웁니다.
 
    ```js
    window.BORROWBOM_SUPABASE_CONFIG = {
@@ -14,17 +15,17 @@
    };
    ```
 
-5. `dist/index.html`의 `supabase-adapter.js` 스크립트 앞에 설정 파일을 추가합니다.
+6. `dist/index.html`의 `supabase-adapter.js` 스크립트 앞에 설정 파일을 추가합니다.
 
    ```html
    <script src="supabase-config.js" defer></script>
    <script src="supabase-adapter.js" defer></script>
    ```
 
-6. 정적 호스팅에 `dist` 디렉터리를 배포합니다. `supabase-config.js`와 실제 키는 Git에 커밋하지 마세요.
+7. 정적 호스팅에 `dist` 디렉터리를 배포합니다. `supabase-config.js`와 실제 키는 Git에 커밋하지 마세요.
 
-7. Supabase Database Webhook에서 `public.notification_outbox` 테이블의 **INSERT**를 감지하도록 설정하고, `send-rental-notification` Edge Function을 webhook 대상으로 지정합니다.
-8. Edge Function을 배포하고 secrets를 설정합니다.
+8. Supabase Database Webhook에서 `public.notification_outbox` 테이블의 **INSERT**를 감지하도록 설정하고, `send-rental-notification` Edge Function을 webhook 대상으로 지정합니다.
+9. Edge Function을 배포하고 secrets를 설정합니다.
 
    ```bash
    supabase functions deploy send-rental-notification
@@ -50,7 +51,7 @@
 
 - 대여 신청 폼은 학교 이메일과 학번을 필수로 받습니다.
 - 대여·반납 신청 모두 이름과 전화번호를 추가로 필수 입력하며, 반납은 `request_type='반납'`과 `return_components_confirmed=true`를 함께 저장합니다. 반납 전용 화면에서 스프레드시트 구성품 전체 확인이 끝나야 전송됩니다.
-- 이메일은 대소문자를 무시하고 `@ewhain.net` 또는 `@ewha.ac.kr`로 끝나야 합니다. 프론트와 DB CHECK 양쪽에서 거절합니다.
+- 이메일은 대소문자를 무시하고 `@ewhain.net` 또는 `@ewha.co.kr`로 끝나야 합니다. 프론트와 DB CHECK 양쪽에서 거절합니다. `@ewha.ac.kr`은 허용하지 않습니다.
 - 학번은 앞뒤 공백을 trim한 뒤 영문·숫자 조합 4~20자(대소문자 허용)여야 하며, 내부 공백과 특수문자는 허용하지 않습니다. 학교 실제 규칙이 달라질 수 있으므로, 후속 정책 확정 시 `student-validation.js`와 마이그레이션 CHECK를 함께 조정하세요.
 - 설정 없는 인증 데모 fallback은 브라우저 로컬에 신청을 보관하며, 실제 신청으로 전환할 때는 Auth 로그인과 학생 이메일 정책을 먼저 설정해야 합니다.
 
