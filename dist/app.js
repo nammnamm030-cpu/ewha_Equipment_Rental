@@ -219,12 +219,13 @@ function formatDate(value) {
   return new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", weekday: "short" }).format(new Date(year, month - 1, day));
 }
 
-function showToast(message) {
+function showToast(message, options = {}) {
   elements.toast.textContent = message;
+  elements.toast.classList.toggle("toast-centered", Boolean(options.centered));
   if (typeof elements.toast.showPopover === "function" && !elements.toast.matches(":popover-open")) elements.toast.showPopover();
   elements.toast.classList.add("show");
   window.clearTimeout(showToast.timer);
-  showToast.timer = window.setTimeout(() => { elements.toast.classList.remove("show"); if (typeof elements.toast.hidePopover === "function") elements.toast.hidePopover(); }, 3800);
+  showToast.timer = window.setTimeout(() => { elements.toast.classList.remove("show", "toast-centered"); if (typeof elements.toast.hidePopover === "function") elements.toast.hidePopover(); }, 3800);
 }
 
 function applyTheme() {
@@ -495,7 +496,7 @@ function openDetail(id) {
         </section>` : ""}
       </div>
     </div>`;
-  elements.detailFooter.innerHTML = `<button class="primary-button detail-submit${cartSchedule ? " is-added" : ""}" type="submit" form="dateForm" ${canRequest ? "" : "disabled"}>${item.stock === 0 && item.category === "카메라" ? (cartSchedule ? "예약 일정 수정" : "카메라 예약 신청") : item.stock === 0 ? t("unavailable") : cartSchedule ? "대여 일정 수정" : "장바구니에 추가"}</button>`;
+  elements.detailFooter.innerHTML = `<button class="primary-button detail-submit${cartSchedule ? " is-added" : ""}" type="submit" form="dateForm" ${canRequest ? "" : "disabled"}>${item.stock === 0 && item.category !== "카메라" ? t("unavailable") : item.stock === 0 ? "카메라 예약 신청" : "장바구니 추가하기"}</button>`;
   elements.detailFooter.hidden = false;
   elements.detailContent.scrollTop = 0;
   const form = elements.detailContent.querySelector("#dateForm");
@@ -632,7 +633,7 @@ function addToCart(event, item) {
   addButton.textContent = item.stock === 0 && item.category === "카메라" ? "예약 일정이 담겼어요" : "장바구니에 담겼어요";
   addButton.classList.add("is-added");
   if (elements.basketDialog.open) renderBasket();
-  showToast(`${item.name}을(를) 장바구니에 담았어요. 창은 열려 있어요.`);
+  showToast(`${item.name} 장비가 장바구니에 추가되었습니다.`);
 }
 
 function renderBasket() {
@@ -1672,7 +1673,7 @@ elements.basketDialog.addEventListener("click", (event) => {
   if (editDates) openDetail(editDates.dataset.editDates);
   if (remove) {
     state.cart = state.cart.filter((entry) => entry.equipmentId !== remove.dataset.removeId);
-    writeStorage(storageKeys.cart, state.cart); updateBasketCount(); renderBasket(); showToast("바구니에서 장비를 삭제했어요.");
+    writeStorage(storageKeys.cart, state.cart); updateBasketCount(); renderBasket(); showToast("바구니에서 장비를 삭제했어요.", { centered: true });
   }
   if (event.target.closest(".browse-equipment")) { closeDialog(elements.basketDialog); if (readStudentProfile()) openEquipmentPicker(); else openStudentCheck("equipment"); }
 });
