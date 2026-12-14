@@ -446,11 +446,11 @@ function renderEquipment() {
     const viewDate = state.preferredDate || toLocalIso(new Date());
     const availableCount = countModelAvailability(units, viewDate);
     const countLabel = `${availableCount}/${units.length}대 · ${state.preferredDate ? formatDate(viewDate) : "오늘"} 가능`;
-    return `<tr data-detail-id="${escapeHtml(item.id)}"><td><img class="equipment-list-photo" src="${imageUrlForEquipment(item)}" alt="" loading="lazy" /></td><td><span class="model-category">${escapeHtml(item.category)}</span><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(String(item.description || "").replace(/관리번호\s+[^·]+.*$/i, "").replace(item.name, "").replace(/^[\s·]+/, "").trim())}</small></td><td>${escapeHtml(countLabel)}</td><td><button class="review-card-action" type="button" data-review-item="${escapeHtml(item.id)}">☆ 후기</button></td><td><button class="secondary-button" type="button" data-detail-id="${escapeHtml(item.id)}">상세 보기</button></td></tr>`;
+    return `<tr data-detail-id="${escapeHtml(item.id)}"><td><img class="equipment-list-photo" src="${imageUrlForEquipment(item)}" alt="" loading="lazy" /></td><td><span class="model-category">${escapeHtml(item.category)}</span><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(String(item.description || "").replace(/관리번호\s+[^·]+.*$/i, "").replace(item.name, "").replace(/^[\s·]+/, "").trim())}</small></td><td>${escapeHtml(countLabel)}</td><td><button class="review-card-action" type="button" data-review-item="${escapeHtml(item.id)}">☆ 후기</button></td><td><button class="secondary-button" type="button" data-detail-id="${escapeHtml(item.id)}">상세 보기</button></td><td><button class="list-rent-button" type="button" data-rent-id="${escapeHtml(item.id)}" ${availableCount === 0 ? "disabled" : ""}>대여하기</button></td></tr>`;
   });
   elements.grid.classList.toggle("list-view", state.equipmentView === "list");
   elements.grid.innerHTML = state.equipmentView === "list"
-    ? `<div class="equipment-table-wrap"><table class="equipment-table"><thead><tr><th>사진</th><th>장비 모델 / 주요 사양</th><th>희망일 예약 가능 수량</th><th>후기</th><th></th></tr></thead><tbody>${listRows.join("")}</tbody></table></div>`
+    ? `<div class="equipment-table-wrap"><table class="equipment-table"><thead><tr><th>사진</th><th>장비 모델 / 주요 사양</th><th>희망일 예약 가능 수량</th><th>후기</th><th></th><th>대여</th></tr></thead><tbody>${listRows.join("")}</tbody></table></div>`
     : cardRows.join("");
   document.querySelectorAll("[data-equipment-view]").forEach((button) => { const active = button.dataset.equipmentView === state.equipmentView; button.classList.toggle("active", active); button.setAttribute("aria-pressed", String(active)); });
   elements.result.innerHTML = `총 <strong>${filtered.length}개 모델</strong>`;
