@@ -893,7 +893,7 @@
   #guideDialogBody .steps-list > li > div { min-width:0; }
   #guideDialogBody .steps-list > li > div > strong { display:block; font-size:16px; line-height:1.4; word-break:keep-all; }
   #guideDialogBody .steps-list > li > div > p { margin:7px 0 0; color:#34443a; font-size:15px; line-height:1.6; word-break:keep-all; overflow-wrap:normal; }
-  #guideDialogBody .steps-list > li > div > p strong { color:#20372a; font-weight:700; }
+  #guideDialogBody .steps-list > li > div > p strong { display:inline !important; color:#20372a; font-weight:700; }
   dialog[open]:not(.detail-dialog):not(.equipment-picker-dialog):not(.rentals-modal):not(.operator-dialog) {
     box-sizing: border-box;
     max-width: calc(100vw - 16px);
