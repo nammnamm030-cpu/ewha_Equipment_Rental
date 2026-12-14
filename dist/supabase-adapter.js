@@ -32,7 +32,7 @@
       return this.client.from("rental_requests")
         .select("start_date,end_date,status,request_type,rental_request_items(equipment_id)")
         .eq("request_type", "대여")
-        .in("status", ["신청", "승인", "대여 중"])
+        .in("status", ["신청", "승인", "수령 대기", "일부 수령", "대여 중", "반납 대기", "반납 확인 대기"])
         .gte("end_date", fromDate);
     },
     async listEquipmentWishes() {
@@ -103,6 +103,10 @@
     async updateRentalRequestStatus(requestId, status) {
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
       return this.client.from("rental_requests").update({ status: status }).eq("id", requestId).select("id,status").single();
+    },
+    async reviewRentalRequest(requestId, approve, note) {
+      if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
+      return this.client.rpc("admin_review_rental_request", { p_request_id: requestId, p_approve: Boolean(approve), p_note: note || null });
     },
     async checkoutRentalItems(requestId, equipmentIds) {
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };

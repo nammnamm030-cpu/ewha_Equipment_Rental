@@ -132,6 +132,7 @@ const rentalGroupExpansion = new Map();
 let studentRentalSyncTimer = null;
 let authMode = "login";
 let qrAutoAdd = false;
+let qrAdminOperation = null;
 let qrDecodeBusy = false;
 let qrHandled = false;
 let rentalsViewTab = "active";
@@ -380,7 +381,7 @@ async function refreshRentalAvailability() {
     } catch (_) { /* Local schedules remain available as a fallback. */ }
   }
   const localSchedules = readStorage(storageKeys.applications, state.applications)
-    .filter((request) => (request.requestType || "대여") === "대여" && ["applied", "신청", "approved", "승인", "renting", "대여 중"].includes(request.status))
+    .filter((request) => (request.requestType || "대여") === "대여" && ["applied", "신청", "approved", "승인", "수령 대기", "일부 수령", "반납 대기", "renting", "대여 중"].includes(request.status))
     .map((request) => ({ equipmentId: request.equipmentId, startDate: request.startDate, endDate: request.endDate, status: request.status }));
   state.availabilitySchedules = [...remoteSchedules, ...localSchedules];
   state.availabilityLoaded = true;
@@ -390,7 +391,7 @@ async function refreshRentalAvailability() {
 
 function dateRangeHasRentalConflict(equipmentId, startDate, endDate) {
   return state.availabilitySchedules.some((rental) => rental.equipmentId === equipmentId
-    && ["applied", "신청", "approved", "승인", "renting", "대여 중"].includes(rental.status)
+    && ["applied", "신청", "approved", "승인", "수령 대기", "일부 수령", "반납 대기", "renting", "대여 중"].includes(rental.status)
     && rental.startDate <= endDate && rental.endDate >= startDate);
 }
 
@@ -507,7 +508,7 @@ function renderEquipment() {
   });
   elements.grid.classList.toggle("list-view", state.equipmentView === "list");
   elements.grid.innerHTML = state.equipmentView === "list"
-    ? `<div class="equipment-table-wrap"><table class="equipment-table"><thead><tr><th>사진</th><th>장비 모델 / 주요 사양</th><th>대여 가능 수량</th><th>상세 및 대여</th></tr></thead><tbody>${listRows.join("")}</tbody></table></div>`
+    ? `<div class="equipment-table-wrap"><table class="equipment-table"><thead><tr><th>사진</th><th>장비 모델 / 주요 사양</th><th>대여 가능 수량</th><th>대여</th></tr></thead><tbody>${listRows.join("")}</tbody></table></div>`
     : cardRows.join("");
   document.querySelectorAll("[data-equipment-view]").forEach((button) => { const active = button.dataset.equipmentView === state.equipmentView; button.classList.toggle("active", active); button.setAttribute("aria-pressed", String(active)); });
   if (elements.result) elements.result.replaceChildren();
@@ -1153,9 +1154,78 @@ function findEquipmentByCode(code) {
   return equipment.find((item) => item.id === normalized || item.assetNo === normalized);
 }
 
-function renderQrResult(item) {
+async function getAdminQrProfile() {
+  const adapter = window.BorrowbomSupabase;
+  if (!adapter?.isReady()) return null;
+  try {
+    const { data, error } = await adapter.client.auth.getUser();
+    const user = data?.user;
+    if (error || !user || user.app_metadata?.role !== "admin" || user.email?.toLowerCase() !== operatorEmail.toLowerCase()) return null;
+    return { name: user.user_metadata?.full_name || user.user_metadata?.name || operatorName, email: user.email };
+  } catch (_) { return null; }
+}
+
+async function renderAdminQrInspection(item, profile) {
+  const adapter = window.BorrowbomSupabase;
+  await refreshOperatorApplications(profile);
+  const asset = equipment.find((entry) => entry.id === item.id);
+  if (qrAdminOperation && (qrAdminOperation.equipmentId !== item.id)) {
+    elements.qrResult.innerHTML = `<p class="form-error">신청 장비와 QR 식별번호가 일치하지 않습니다. ${escapeHtml(qrAdminOperation.assetNo || "신청된 장비")} QR을 스캔해주세요.</p>`;
+    return;
+  }
+  const relevant = state.applications.filter((rental) => rental.equipmentId === item.id
+    && (rental.requestType || "대여") === "대여"
+    && !rental.returnedAt
+    && ((rental.checkedOutAt && ["renting", "대여 중", "return_hold", "반납 대기"].includes(rental.status))
+      || (!rental.checkedOutAt && ["approved", "승인", "수령 대기", "일부 수령"].includes(rental.status))));
+  const matches = qrAdminOperation
+    ? relevant.filter((rental) => rental.remoteRequestId === qrAdminOperation.requestId && (qrAdminOperation.kind === "return" ? Boolean(rental.checkedOutAt) : !rental.checkedOutAt))
+    : relevant;
+  const stateText = asset?.status || item.status || (item.stock > 0 ? "대여 가능" : "대여 중");
+  const matchRows = matches.map((rental, index) => {
+    const kind = rental.checkedOutAt ? "return" : "checkout";
+    const label = kind === "return" ? "반납 완료 처리" : "수령 완료 처리";
+    const state = kind === "return" ? (rental.returnRequestedAt ? "반납 대기" : "대여 중") : "수령 대기";
+    return `<article class="qr-admin-rental"><div><strong>${escapeHtml(rental.requesterName || "-")}</strong><small>${escapeHtml(rental.studentNumber || "-")} · ${escapeHtml(rental.requesterEmail || "-")}</small><small>${escapeHtml(rental.startDate || "-")} ~ ${escapeHtml(rental.endDate || "-")} · ${state}</small></div><button class="primary-button" type="button" data-admin-qr-process="${index}" data-kind="${kind}" data-request="${escapeHtml(rental.remoteRequestId || "")}">${label}</button></article>`;
+  }).join("");
+  elements.qrResult.innerHTML = `<section class="qr-admin-inspection"><strong>${escapeHtml(item.name)}</strong><span>식별번호 ${escapeHtml(item.assetNo || item.id)} · 현재 상태 ${escapeHtml(stateText)}</span>${matches.length ? `<h3>${matches.length > 1 ? "관련 대여 신청을 선택하세요" : "승인된 대여 신청"}</h3><div class="qr-admin-rentals">${matchRows}</div>` : `<p class="qr-admin-empty">현재 이 장비에 처리할 승인 대여 또는 반납 내역이 없습니다.</p>`}</section>`;
+  elements.qrResult.querySelectorAll("[data-admin-qr-process]").forEach((button) => button.addEventListener("click", async () => {
+    const rental = matches[Number(button.dataset.adminQrProcess)];
+    if (!rental || !adapter?.isReady()) { showToast("Supabase 연결을 확인해주세요."); return; }
+    const kind = button.dataset.kind;
+    const requestId = kind === "return" ? (rental.sourceRequestId || rental.remoteRequestId) : rental.remoteRequestId;
+    if (!requestId) { showToast("연결된 신청 ID를 찾을 수 없습니다."); return; }
+    button.disabled = true;
+    const result = kind === "return"
+      ? await adapter.completeRentalItemReturns(requestId, [item.id])
+      : await adapter.checkoutRentalItems(requestId, [item.id]);
+    const outcome = result?.data?.results?.find((entry) => entry.equipment_id === item.id);
+    if (result?.error || !outcome?.ok) {
+      button.disabled = false;
+      const reason = outcome?.reason || result?.error?.message || "처리에 실패했습니다.";
+      elements.qrResult.insertAdjacentHTML("beforeend", `<p class="form-error">${escapeHtml(reason)}</p>`);
+      return;
+    }
+    await adapter.createAdminActivity({ actorEmail: profile.email, action: kind === "return" ? "QR 반납 처리" : "QR 수령 처리", subject: `${rental.requesterName || ""} · ${item.name} (${item.assetNo || ""})`, reason: kind === "return" ? "관리자 QR 실물 반납 확인" : "관리자 QR 실물 수령 확인", equipmentId: item.id, requestId });
+    await refreshOperatorApplications(profile);
+    await initializeSupabaseEquipment();
+    await refreshRentalAvailability();
+    renderRentals();
+    elements.qrResult.innerHTML = `<section class="qr-admin-inspection"><strong>${escapeHtml(item.name)}</strong><span>식별번호 ${escapeHtml(item.assetNo || item.id)} · ${kind === "return" ? "반납 완료" : "대여 중"}</span><p>${kind === "return" ? "반납 시각과 처리 관리자 정보를 저장했습니다." : "실제 출고 시각과 처리 관리자 정보를 저장했습니다."}</p><button class="primary-button" type="button" data-admin-qr-next>다음 QR 스캔</button></section>`;
+    qrAdminOperation = null;
+    elements.qrResult.querySelector("[data-admin-qr-next]")?.addEventListener("click", () => { closeDialog(elements.qrDialog); void openQrDialog(); });
+    showToast(kind === "return" ? "장비 반납을 완료했습니다." : "장비 수령을 완료했습니다.");
+  }));
+}
+
+async function renderQrResult(item) {
   if (!item) {
     elements.qrResult.innerHTML = `<p class="form-error">장비 식별코드를 찾을 수 없습니다.</p>`;
+    return;
+  }
+  const adminProfile = await getAdminQrProfile();
+  if (adminProfile) {
+    await renderAdminQrInspection(item, adminProfile);
     return;
   }
   if (qrAutoAdd) {
@@ -1229,7 +1299,7 @@ async function openQrDialog() {
       qrDecodeBusy = true;
       try { await qrScanner.stop(); } catch (_) {}
       await equipmentInitialization;
-      renderQrResult(findEquipmentByCode(decodedText));
+      await renderQrResult(findEquipmentByCode(decodedText));
       qrDecodeBusy = false;
     }, () => {});
   } catch (error) {
@@ -1254,7 +1324,7 @@ async function scanQrPhoto(event) {
     if (!qrScanner) { elements.qrReader.innerHTML = ""; qrScanner = new Scanner("qrReader", { verbose: false }); }
     const result = await qrScanner.scanFileV2(file, true);
     await equipmentInitialization;
-    renderQrResult(findEquipmentByCode(result.decodedText));
+    await renderQrResult(findEquipmentByCode(result.decodedText));
   } catch (_) { elements.qrResult.innerHTML = '<p class="form-error">사진에서 QR을 찾지 못했습니다. QR 전체가 선명하게 보이는 사진을 선택하거나 식별번호를 입력해주세요.</p>'; }
   finally { qrDecodeBusy = false; event.target.value = ""; }
 }
@@ -1319,8 +1389,8 @@ async function refreshOperatorApplications(profile) {
   if (result.error || !Array.isArray(result.data)) return;
   const remoteApplications = result.data.flatMap((request) => (request.rental_request_items || []).map((item) => {
     const linkedItem = equipment.find((entry) => entry.id === item.equipment_id);
-    const remoteStatus = item.returned_at ? "returned" : item.return_requested_at ? "return_hold" : item.checked_out_at ? "renting" : ({ "신청": "applied", "승인": "approved", "수령 대기": "approved", " 거절": "rejected", "거절": "rejected", "반납 확인 대기": "return_hold", "반납 완료": "returned", "취소": "cancelled" }[request.status] || request.status || "applied");
-    return { id: `REMOTE-${request.id}-${item.equipment_id}`, remoteRequestId: request.id, sourceRequestId: request.source_request_id, equipmentId: item.equipment_id, assetNo: item.asset_no_snapshot, name: item.equipment_name_snapshot, category: linkedItem?.category || "", symbol: linkedItem ? symbolForCategory(linkedItem.category) : "", color: linkedItem?.color || "#e8f1ec", requesterName: request.requester_name, requesterPhone: request.requester_phone, requesterEmail: request.requester_email, studentNumber: request.student_number, purpose: request.purpose, startDate: request.start_date, endDate: request.end_date, location: linkedItem?.location || "309호", status: remoteStatus, requestType: request.request_type || "대여", returnComponents: linkedItem?.components || [], checkedOutAt: item.checked_out_at, checkedOutBy: item.checked_out_by, returnRequestedAt: item.return_requested_at, returnedAt: item.returned_at, returnedBy: item.returned_by, reviewReason: request.note || "", createdAt: request.created_at };
+    const remoteStatus = item.returned_at ? "returned" : item.return_requested_at ? "return_hold" : item.checked_out_at ? "renting" : ({ "신청": "applied", "승인": "approved", "수령 대기": "approved", "일부 수령": "approved", "반납 대기": "return_hold", " 거절": "rejected", "거절": "rejected", "반납 확인 대기": "return_hold", "반납 완료": "returned", "취소": "cancelled" }[request.status] || request.status || "applied");
+    return { id: `REMOTE-${request.id}-${item.equipment_id}`, remoteRequestId: request.id, sourceRequestId: request.source_request_id, equipmentId: item.equipment_id, assetNo: item.asset_no_snapshot, name: item.equipment_name_snapshot, category: linkedItem?.category || "", symbol: linkedItem ? symbolForCategory(linkedItem.category) : "", color: linkedItem?.color || "#e8f1ec", requesterName: request.requester_name, requesterPhone: request.requester_phone, requesterEmail: request.requester_email, studentNumber: request.student_number, purpose: request.purpose, startDate: request.start_date, endDate: request.end_date, location: linkedItem?.location || "309호", status: remoteStatus, requestStatus: request.status, requestType: request.request_type || "대여", returnComponents: linkedItem?.components || [], checkedOutAt: item.checked_out_at, checkedOutBy: item.checked_out_by, returnRequestedAt: item.return_requested_at, returnedAt: item.returned_at, returnedBy: item.returned_by, reviewReason: request.note || "", createdAt: request.created_at };
   }));
   const remoteKeys = new Set();
   remoteApplications.forEach((remote) => {
@@ -1343,7 +1413,7 @@ async function refreshStudentRentalApplications(profile) {
   result.data.forEach((request) => {
     (request.rental_request_items || []).forEach((item) => {
       const linkedItem = equipment.find((entry) => entry.id === item.equipment_id);
-      const status = item.returned_at ? "returned" : item.return_requested_at ? "return_hold" : item.checked_out_at ? "renting" : ({ "신청": "applied", "승인": "approved", "수령 대기": "approved", "거절": "rejected", "반납 확인 대기": "return_hold", "반납 완료": "returned", "대여 중": "renting", "취소": "cancelled" }[request.status] || request.status || "applied");
+      const status = item.returned_at ? "returned" : item.return_requested_at ? "return_hold" : item.checked_out_at ? "renting" : ({ "신청": "applied", "승인": "approved", "수령 대기": "approved", "일부 수령": "approved", "반납 대기": "return_hold", "거절": "rejected", "반납 확인 대기": "return_hold", "반납 완료": "returned", "대여 중": "renting", "취소": "cancelled" }[request.status] || request.status || "applied");
       const remoteRental = {
         id: `REMOTE-${request.id}-${item.equipment_id}`,
         remoteRequestId: request.id,
@@ -1368,6 +1438,7 @@ async function refreshStudentRentalApplications(profile) {
         returnedAt: item.returned_at,
         returnedBy: item.returned_by,
         requestType: request.request_type || "대여",
+        requestStatus: request.status,
         createdAt: request.created_at
       };
       const existing = state.applications.find((entry) => entry.remoteRequestId === request.id && entry.equipmentId === item.equipment_id);
@@ -1412,7 +1483,8 @@ function renderOperatorDashboard(profile) {
   const isOverdue = (application) => (application.requestType || "대여") === "대여" && application.endDate && application.endDate < today && ["renting", "대여 중"].includes(application.status);
   const formatRequestTime = (application) => { const date = new Date(application.createdAt); return Number.isNaN(date.getTime()) ? "-" : date.toLocaleString("ko-KR", { dateStyle: "short", timeStyle: "short" }); };
   const pendingApplications = applications.filter((application) => (application.requestType || "대여") === "대여" && ["applied", "신청"].includes(application.status));
-  const todayPickup = applications.filter((item) => ["approved", "승인"].includes(item.status) && !item.checkedOutAt && item.startDate === today);
+  const pendingPickup = applications.filter((item) => ["approved", "승인"].includes(item.status) && !item.checkedOutAt && (item.requestType || "대여") === "대여");
+  const todayPickup = pendingPickup.filter((item) => item.startDate === today);
   const todayReturn = applications.filter((item) => ["renting", "대여 중"].includes(item.status) && item.endDate === today);
   const overdueItems = applications.filter(isOverdue);
   const currentlyRented = applications.filter((item) => ["renting", "대여 중"].includes(item.status) && !isOverdue(item));
@@ -1426,7 +1498,7 @@ function renderOperatorDashboard(profile) {
     return [...groups.entries()].map(([key, items]) => ({ key, items }));
   };
   const approvalGroups = groupRequests(pendingApplications, "대여");
-  const pickupGroups = groupRequests(todayPickup, "수령");
+  const pickupGroups = groupRequests(pendingPickup, "수령");
   const approvalCards = approvalGroups.length ? approvalGroups.map(({ key, items }) => `<article class="approval-person-group"><header class="approval-person-heading"><div><strong>${escapeHtml(items[0].requesterName || "-")}님의 대여 신청</strong><span>${escapeHtml(items[0].studentNumber || "-")} · ${escapeHtml(items[0].requesterEmail || "-")}</span><small>${escapeHtml(items[0].startDate || "-")} ~ ${escapeHtml(items[0].endDate || "-")} · 장비 ${items.length}개</small></div><div class="approval-actions"><button class="secondary-button" type="button" data-approve-selected="${escapeHtml(key)}">선택 승인</button><button class="primary-button" type="button" data-approve-group="${escapeHtml(key)}">이 신청 전체 승인</button></div></header><div class="approval-group-items">${items.map((application) => `<article class="approval-card approval-equipment-row"><label class="approval-equipment-select"><input type="checkbox" data-approval-item="${escapeHtml(key)}" value="${escapeHtml(application.id)}" checked /><span><strong>${escapeHtml(application.name || "-")}</strong><small>${escapeHtml(application.assetNo || "식별번호 미등록")}</small></span></label><div class="approval-actions"><button class="secondary-button" type="button" data-approve-id="${escapeHtml(application.id)}">승인</button><button class="secondary-button" type="button" data-reject-id="${escapeHtml(application.id)}">거절</button></div></article>`).join("")}</div></article>`).join("") : `<p class="approval-empty">현재 승인 대기 중인 대여 신청이 없습니다.</p>`;
   const extensionRequests = readStorage(storageKeys.extensions, []);
   const pendingExtensions = extensionRequests.filter((request) => request.status === "pending");
@@ -1442,16 +1514,16 @@ function renderOperatorDashboard(profile) {
     return { ...application, returnRequestRemoteId: returnRequest?.remoteRequestId || null, returnRequested: Boolean(application.returnRequestedAt || returnRequest) };
   });
   const returnGroups = groupRequests(pendingReturnApplications, "반납");
-  const returnApprovalCards = returnGroups.length ? returnGroups.map(({ key, items }) => `<article class="approval-person-group return-person-group" data-return-group="${escapeHtml(key)}"><header class="approval-person-heading"><div><strong>${escapeHtml(items[0].requesterName || "-")}님의 대여 장비</strong><span>${escapeHtml(items[0].studentNumber || "-")} · ${escapeHtml(items[0].requesterEmail || "-")}</span><small>미반납 장비 ${items.length}개 · 학생 반납 신청 여부와 관계없이 표시</small></div><div class="approval-actions"><button class="secondary-button" type="button" data-return-approve-selected="${escapeHtml(key)}">선택 반납 처리</button><button class="primary-button" type="button" data-return-approve-group="${escapeHtml(key)}">이 신청 전체 반납 처리</button></div></header><div class="approval-group-items">${items.map((application) => `<article class="approval-card return-approval-card approval-equipment-row" data-return-card="${escapeHtml(application.id)}"><label class="approval-equipment-select"><input type="checkbox" data-return-item="${escapeHtml(key)}" value="${escapeHtml(application.id)}" checked /><span><strong>${escapeHtml(application.name || "-")}</strong><small>${escapeHtml(application.assetNo || "")} · ${application.returnRequested ? "학생 반납 신청 접수" : "학생 신청 없이 반납 가능"}</small></span></label><div class="return-admin-components">${(application.returnComponents || []).length ? application.returnComponents.map((component) => `<label><input type="checkbox" data-return-component /> ${escapeHtml(component)}</label>`).join("") : "<span>구성품 없음</span>"}</div><textarea class="return-review-reason" placeholder="처리 메모 (선택)"></textarea><div class="approval-actions"><button class="primary-button" type="button" data-return-approve="${escapeHtml(application.id)}">반납 처리</button>${application.returnRequestRemoteId ? `<button class="secondary-button" type="button" data-return-hold="${escapeHtml(application.id)}">보류</button><button class="secondary-button" type="button" data-return-reject="${escapeHtml(application.id)}">거절</button>` : ""}</div></article>`).join("")}</div></article>`).join("") : `<p class="approval-empty">현재 대여 중인 반납 대상 장비가 없습니다.</p>`;
-  const returnPanel = `<section class="operator-panel"><div class="operator-panel-heading"><div><p class="section-kicker">RETURN PROCESSING</p><h3>반납 처리</h3><p>대여 중인 장비는 학생이 온라인 반납 신청을 하지 않아도 목록에 표시됩니다. 실물과 구성품 확인 후 처리하세요.</p></div><button class="primary-button operator-return-approve-all" type="button" ${pendingReturnApplications.length ? "" : "disabled"}>전체 반납 처리</button></div><div class="approval-list">${returnApprovalCards}</div></section>`;
+  const returnApprovalCards = returnGroups.length ? returnGroups.map(({ key, items }) => `<article class="approval-person-group return-person-group" data-return-group="${escapeHtml(key)}"><header class="approval-person-heading"><div><strong>${escapeHtml(items[0].requesterName || "-")}님의 대여 장비</strong><span>${escapeHtml(items[0].studentNumber || "-")} · ${escapeHtml(items[0].requesterEmail || "-")}</span><small>미반납 장비 ${items.length}개 · 학생 반납 신청 여부와 관계없이 표시</small></div></header><div class="approval-group-items">${items.map((application) => `<article class="approval-card return-approval-card approval-equipment-row" data-return-card="${escapeHtml(application.id)}"><label class="approval-equipment-select"><input type="checkbox" data-return-item="${escapeHtml(key)}" value="${escapeHtml(application.id)}" checked /><span><strong>${escapeHtml(application.name || "-")}</strong><small>${escapeHtml(application.assetNo || "")} · ${application.returnRequested ? "학생 반납 신청 접수" : "학생 신청 없이 반납 가능"}</small></span></label><div class="return-admin-components">${(application.returnComponents || []).length ? application.returnComponents.map((component) => `<label><input type="checkbox" data-return-component /> ${escapeHtml(component)}</label>`).join("") : "<span>구성품 없음</span>"}</div><textarea class="return-review-reason" placeholder="처리 메모 (선택)"></textarea><div class="approval-actions"><button class="primary-button" type="button" data-admin-return-scan="${escapeHtml(application.id)}">QR로 반납 확인</button>${application.returnRequestRemoteId ? `<button class="secondary-button" type="button" data-return-hold="${escapeHtml(application.id)}">보류</button><button class="secondary-button" type="button" data-return-reject="${escapeHtml(application.id)}">거절</button>` : ""}</div></article>`).join("")}</div></article>`).join("") : `<p class="approval-empty">현재 대여 중인 반납 대상 장비가 없습니다.</p>`;
+  const returnPanel = `<section class="operator-panel"><div class="operator-panel-heading"><div><p class="section-kicker">RETURN PROCESSING</p><h3>반납 처리</h3><p>대여 중인 장비는 학생이 온라인 반납 신청을 하지 않아도 목록에 표시됩니다. 실물과 구성품 확인 후 처리하세요.</p></div><span class="qr-return-hint">장비별 QR 스캔으로 반납을 확인합니다.</span></div><div class="approval-list">${returnApprovalCards}</div></section>`;
   const wishRows = state.operatorWishes?.length ? state.operatorWishes.map((wish) => `<article class="operator-wish-row"><div><strong>${escapeHtml(wish.equipment_name || "희망 장비")}</strong><span>${escapeHtml(wish.category || "기타")}</span></div><time datetime="${escapeHtml(wish.created_at || "")}">${wish.created_at ? new Date(wish.created_at).toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" }) : "신청일 미상"}</time></article>`).join("") : state.operatorWishesError ? `<p class="approval-empty">${escapeHtml(state.operatorWishesError)}</p>` : state.operatorWishes === null ? `<p class="approval-empty">희망 장비 신청을 불러오는 중입니다.</p>` : `<p class="approval-empty">접수된 희망 장비 신청이 없습니다.</p>`;
   const wishPanel = `<section class="operator-panel"><div class="operator-panel-heading"><div><p class="section-kicker">EQUIPMENT WISHES</p><h3>희망 장비 신청</h3><p>학생들이 요청한 장비와 종류, 신청일을 확인할 수 있습니다.</p></div></div><div class="operator-wish-list">${wishRows}</div></section>`;
   const activities = readStorage("borrowbom-admin-activity-v1", []);
   const recordActivity = (action, subject, reason = "", equipmentId = null, requestId = null) => { const entry = { at: new Date().toISOString(), actor: profile.email, action, subject, reason }; const next = [entry, ...readStorage("borrowbom-admin-activity-v1", [])].slice(0, 500); writeStorage("borrowbom-admin-activity-v1", next); const adapter = window.BorrowbomSupabase; if (adapter?.isReady()) void adapter.createAdminActivity({ actorEmail: profile.email, action, subject, reason, equipmentId, requestId }); };
   const metric = (key, label, count, note = "") => `<button type="button" class="admin-metric" data-admin-jump="${key}"><span>${label}</span><strong>${count}</strong><small>${note}</small></button>`;
-  elements.operatorBody.innerHTML = `<div class="admin-dashboard-layout"><aside class="admin-sidebar"><div class="admin-sidebar-brand"><img src="assets/ewha-logo.png" alt=""/><span><strong>이화 조형예대</strong><small>장비대여 운영</small></span></div><nav class="admin-dashboard-nav" id="adminDashboardNav" aria-label="관리자 메뉴"><button data-admin-tab="overview" class="active">대시보드</button><button data-admin-tab="pickup">오늘 수령 예정</button><button data-admin-tab="due">오늘 반납 예정</button><button data-admin-tab="overdue">연체</button><button data-admin-tab="approvals">대여·연장 승인</button><button data-admin-tab="returns">반납 승인</button><button data-admin-tab="rented">현재 대여 중</button><button data-admin-tab="repair">수리 및 점검</button><button data-admin-tab="inventory">장비 관리 · QR</button><button data-admin-tab="borrowers">대여자 목록</button><button data-admin-tab="activity">활동 기록</button></nav></aside><main class="admin-dashboard-content"><header class="admin-global-bar"><button class="admin-menu-toggle" type="button" aria-expanded="false" aria-controls="adminDashboardNav">☰ 메뉴</button><span class="admin-global-identity"><strong>${escapeHtml(profile.name || "운영자")}</strong><small>${escapeHtml(profile.email || "")}</small></span><div class="admin-account-actions"><a href="index.html">사이트로 돌아가기</a><button type="button" data-admin-logout>로그아웃</button></div></header>
+  elements.operatorBody.innerHTML = `<div class="admin-dashboard-layout"><aside class="admin-sidebar"><div class="admin-sidebar-brand"><img src="assets/ewha-logo.png" alt=""/><span><strong>이화 조형예대</strong><small>장비대여 운영</small></span></div><nav class="admin-dashboard-nav" id="adminDashboardNav" aria-label="관리자 메뉴"><button data-admin-tab="overview" class="active">대시보드</button><button data-admin-tab="pickup">수령 예정</button><button data-admin-tab="due">오늘 반납 예정</button><button data-admin-tab="overdue">연체</button><button data-admin-tab="approvals">대여·연장 승인</button><button data-admin-tab="returns">반납 승인</button><button data-admin-tab="rented">현재 대여 중</button><button data-admin-tab="repair">수리 및 점검</button><button data-admin-tab="inventory">장비 관리 · QR</button><button data-admin-tab="borrowers">대여자 목록</button><button data-admin-tab="activity">활동 기록</button></nav></aside><main class="admin-dashboard-content"><header class="admin-global-bar"><button class="admin-menu-toggle" type="button" aria-expanded="false" aria-controls="adminDashboardNav">☰ 메뉴</button><span class="admin-global-identity"><strong>${escapeHtml(profile.name || "운영자")}</strong><small>${escapeHtml(profile.email || "")}</small></span><button type="button" class="primary-button admin-qr-process-button" data-admin-open-qr>QR 수령·반납 처리</button><div class="admin-account-actions"><a href="index.html">사이트로 돌아가기</a><button type="button" data-admin-logout>로그아웃</button></div></header>
     <section class="admin-view active" data-admin-view="overview"><header class="admin-welcome"><div><p class="section-kicker">EWHA EQUIPMENT ADMIN</p><h2>운영 대시보드</h2></div></header><aside class="admin-auth-notice" id="adminAuthNotice" hidden>Supabase Auth의 관리자 권한이 연결되지 않아 현재 브라우저에 저장된 신청만 표시됩니다. 전체 학생 대여 기록과 관리자 작업 저장은 관리자 Auth 세션이 필요합니다.</aside><div class="admin-metrics">${metric("pickup", "오늘 수령 예정", todayPickup.length, today)}${metric("due", "오늘 반납 예정", todayReturn.length, today)}${metric("overdue", "연체 장비", overdueItems.length)}${metric("approvals", "승인 대기", pendingApplications.length)}${metric("rented", "현재 대여 중", currentlyRented.length)}${metric("repair", "수리 및 점검 중", equipment.filter((item) => ["파손·수리", "수리", "점검"].includes(item.status)).length)}</div><div class="admin-overview-columns"><section class="operator-panel"><h3>최근 신청</h3><p>신청 승인 메뉴에서 전체 목록을 확인할 수 있습니다.</p><button class="secondary-button" data-admin-tab="approvals">승인 대기 목록 보기</button></section><section class="operator-panel"><h3>운영 현황</h3><p>등록 장비 ${equipment.length}대 · 신청 기록 ${applications.length}건</p><button class="secondary-button" data-admin-tab="borrowers">대여 기록 검색</button></section></div></section>
-    <section class="admin-view" data-admin-view="pickup"><div class="operator-panel"><div class="operator-panel-heading"><div><h3>오늘 수령 예정</h3><p>신청 건별로 실제 전달한 장비만 선택해 수령 확인합니다.</p></div><div class="approval-actions"><label><input type="checkbox" id="pickupSelectAll" /> 전체 선택</label><button class="secondary-button" type="button" data-pickup-selected>선택 장비 수령 확인</button><button class="primary-button" type="button" data-pickup-all ${todayPickup.length ? "" : "disabled"}>전체 수령 확인</button></div></div><div class="approval-list">${pickupGroups.length ? pickupGroups.map(({ key, items }) => `<article class="approval-person-group pickup-person-group"><header class="approval-person-heading"><div><strong>${escapeHtml(items[0].requesterName || "-")}님의 수령</strong><span>${escapeHtml(items[0].studentNumber || "-")} · ${escapeHtml(items[0].requesterEmail || "-")}</span><small>장비 ${items.length}개 · 수량 ${items.length}</small></div><button class="secondary-button" type="button" data-pickup-group="${escapeHtml(key)}">이 신청 전체 수령 확인</button></header><div class="approval-group-items">${items.map((item) => `<article class="approval-card approval-equipment-row"><label class="approval-equipment-select"><input type="checkbox" data-pickup-item="${escapeHtml(key)}" value="${escapeHtml(item.id)}" /><span><strong>${escapeHtml(item.name || "-")}</strong><small>${escapeHtml(item.assetNo || "식별번호 미등록")} · ${escapeHtml(item.startDate || "")}</small></span></label><button class="secondary-button" type="button" data-checkout-id="${escapeHtml(item.id)}">개별 수령 확인</button></article>`).join("")}</div></article>`).join("") : "<p>오늘 수령 예정이 없습니다.</p>"}</div></div></section>
+    <section class="admin-view" data-admin-view="pickup"><div class="operator-panel"><div class="operator-panel-heading"><div><h3>수령 예정</h3><p>실제 전달할 개별 장비의 QR코드를 스캔해 수령을 완료합니다.</p></div></div><div class="approval-list">${pickupGroups.length ? pickupGroups.map(({ key, items }) => `<article class="approval-person-group pickup-person-group"><header class="approval-person-heading"><div><strong>${escapeHtml(items[0].requesterName || "-")}님의 수령</strong><span>${escapeHtml(items[0].studentNumber || "-")} · ${escapeHtml(items[0].requesterEmail || "-")}</span><small>장비 ${items.length}개 · 수량 ${items.length}</small></div></header><div class="approval-group-items">${items.map((item) => `<article class="approval-card approval-equipment-row"><span class="approval-equipment-select"><span><strong>${escapeHtml(item.name || "-")}</strong><small>${escapeHtml(item.assetNo || "식별번호 미등록")} · ${escapeHtml(item.startDate || "")}</small></span></span><button class="primary-button" type="button" data-admin-checkout-scan="${escapeHtml(item.id)}">QR로 수령 처리</button></article>`).join("")}</div></article>`).join("") : "<p>오늘 수령 예정이 없습니다.</p>"}</div></div></section>
     <section class="admin-view" data-admin-view="due"><div class="operator-panel"><h3>오늘 반납 예정</h3>${todayReturn.map((item) => `<p>${escapeHtml(item.requesterName || "-")} · ${escapeHtml(item.name || "")} · ${escapeHtml(item.assetNo || "")}</p>`).join("") || "<p>오늘 반납 예정이 없습니다.</p>"}</div></section>
     <section class="admin-view" data-admin-view="overdue"><div class="operator-panel"><h3>연체 장비</h3>${overdueItems.map((item) => `<p class="overdue">${escapeHtml(item.requesterName || "-")} · ${escapeHtml(item.name || "")} · 반납 예정 ${escapeHtml(item.endDate || "-")}</p>`).join("") || "<p>연체 장비가 없습니다.</p>"}</div></section>
     <section class="admin-view" data-admin-view="rented"><div class="operator-panel"><h3>현재 대여 중</h3>${currentlyRented.map((item) => `<p>${escapeHtml(item.requesterName || "-")} · ${escapeHtml(item.name || "")} · ${escapeHtml(item.startDate)} ~ ${escapeHtml(item.endDate)}</p>`).join("") || "<p>대여 중인 장비가 없습니다.</p>"}</div></section>
@@ -1489,46 +1561,9 @@ function renderOperatorDashboard(profile) {
   elements.operatorBody.querySelectorAll("[data-admin-jump]").forEach((button) => button.addEventListener("click", () => activateAdminView(button.dataset.adminJump)));
   elements.operatorBody.querySelector("#borrowerSearch")?.addEventListener("input", (event) => { const query = event.target.value.toLocaleLowerCase("ko-KR"); elements.operatorBody.querySelectorAll(".operator-table tbody tr").forEach((row) => row.hidden = !row.textContent.toLocaleLowerCase("ko-KR").includes(query)); });
   elements.operatorBody.querySelector("#exportSemester")?.addEventListener("click", () => { const year = Number(elements.operatorBody.querySelector("#semesterYear").value); const term = elements.operatorBody.querySelector("#semesterTerm").value; const from = `${year}-${term === "1" ? "03-01" : "09-01"}`; const until = term === "1" ? `${year}-08-31` : `${year+1}-02-28`; const rows = applications.filter((item) => item.startDate >= from && item.startDate <= until); const quote = (value) => `"${String(value ?? "").replaceAll('"', '""')}"`; const csv = [ ["학번", "이름", "장비", "장비번호", "대여 시작", "반납 예정", "반납 상태"], ...rows.map((item) => [item.studentNumber, item.requesterName, item.name, item.assetNo, item.startDate, item.endDate, isOverdue(item) ? "연체" : statusLabels[item.status] || item.status]) ].map((row) => row.map(quote).join(",")).join("\r\n"); const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }); const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = `장비대여_${year}_${term}학기.csv`; link.click(); URL.revokeObjectURL(link.href); });
-  const processCheckout = async (ids) => {
-    const rows = ids.map((id) => state.applications.find((item) => item.id === id)).filter(Boolean).filter((row) => ["approved", "승인"].includes(row.status) && !row.checkedOutAt);
-    if (!rows.length) { showToast("처리할 수령 대기 장비가 없습니다."); return; }
-    const adapter = window.BorrowbomSupabase;
-    const failures = [];
-    const groups = groupRequests(rows, "수령");
-    for (const group of groups) {
-      const remoteId = group.items[0].remoteRequestId;
-      if (remoteId && adapter?.isReady()) {
-        const result = await adapter.checkoutRentalItems(remoteId, group.items.map((row) => row.equipmentId));
-        if (result?.error) { group.items.forEach((row) => failures.push(`${row.name}: ${result.error.message || result.error}`)); continue; }
-        const resultRows = result.data?.results || [];
-        group.items.forEach((row) => { const outcome = resultRows.find((entry) => entry.equipment_id === row.equipmentId); if (outcome && !outcome.ok) failures.push(`${row.name}: ${outcome.reason || "처리 실패"}`); else if (!outcome) failures.push(`${row.name}: DB 처리 결과가 없습니다.`); });
-      } else {
-        group.items.forEach((row) => { row.status = "renting"; row.checkedOutAt = new Date().toISOString(); row.checkedOutBy = profile.email; const asset = equipment.find((entry) => entry.id === row.equipmentId); if (asset) { asset.status = "대여 중"; asset.stock = 0; } });
-      }
-    }
-    if (adapter?.isReady()) await refreshOperatorApplications(profile);
-    writeStorage(storageKeys.applications, state.applications);
-    rows.forEach((row) => recordActivity("수령 처리", `${row.requesterName || ""} · ${row.name} (${row.assetNo})`, "실물 수령 확인", row.equipmentId, row.remoteRequestId));
-    renderRentals(); renderOperatorDashboard(profile);
-    if (failures.length) showToast(`일부 처리 실패: ${failures.join(" / ")}`, { centered: true });
-    else showToast(`${rows.length}개 장비의 수령을 확인했습니다.`);
-  };
-  const openPickupConfirm = (ids) => {
-    const rows = ids.map((id) => state.applications.find((item) => item.id === id)).filter(Boolean);
-    if (!rows.length) { showToast("수령 확인할 장비를 선택해주세요."); return; }
-    const list = elements.pickupConfirmDialog.querySelector("#pickupConfirmList");
-    list.innerHTML = rows.map((row) => `<li>${escapeHtml(row.requesterName || "-")} · ${escapeHtml(row.name || "-")} · ${escapeHtml(row.assetNo || "식별번호 미등록")}</li>`).join("");
-    elements.pickupConfirmDialog.dataset.ids = JSON.stringify(rows.map((row) => row.id));
-    elements.pickupConfirmDialog.querySelector("#pickupConfirmError").textContent = "";
-    openDialog(elements.pickupConfirmDialog);
-  };
-  elements.operatorBody.querySelectorAll("[data-checkout-id]").forEach((button) => button.addEventListener("click", () => openPickupConfirm([button.dataset.checkoutId])));
-  elements.operatorBody.querySelector("#pickupSelectAll")?.addEventListener("change", (event) => { elements.operatorBody.querySelectorAll("[data-pickup-item]").forEach((input) => { input.checked = event.currentTarget.checked; }); });
-  elements.operatorBody.querySelector("[data-pickup-selected]")?.addEventListener("click", () => openPickupConfirm([...elements.operatorBody.querySelectorAll("[data-pickup-item]:checked")].map((input) => input.value)));
-  elements.operatorBody.querySelector("[data-pickup-all]")?.addEventListener("click", () => openPickupConfirm(todayPickup.map((row) => row.id)));
-  elements.operatorBody.querySelectorAll("[data-pickup-group]").forEach((button) => button.addEventListener("click", () => { const group = pickupGroups.find((entry) => entry.key === button.dataset.pickupGroup); openPickupConfirm((group?.items || []).map((row) => row.id)); }));
-  elements.pickupConfirmDialog.querySelectorAll(".close-pickup-confirm").forEach((button) => button.addEventListener("click", () => closeDialog(elements.pickupConfirmDialog)));
-  elements.pickupConfirmDialog.querySelector("#pickupConfirmSubmit").onclick = async () => { const ids = JSON.parse(elements.pickupConfirmDialog.dataset.ids || "[]"); closeDialog(elements.pickupConfirmDialog); await processCheckout(ids); };
+  elements.operatorBody.querySelectorAll("[data-admin-checkout-scan]").forEach((button) => button.addEventListener("click", () => { const row = state.applications.find((item) => item.id === button.dataset.adminCheckoutScan); if (!row?.remoteRequestId) { showToast("연결된 승인 신청을 찾을 수 없습니다."); return; } qrAdminOperation = { kind: "checkout", requestId: row.remoteRequestId, equipmentId: row.equipmentId, assetNo: row.assetNo }; void openQrDialog(); }));
+  elements.operatorBody.querySelectorAll("[data-admin-return-scan]").forEach((button) => button.addEventListener("click", () => { const row = state.applications.find((item) => item.id === button.dataset.adminReturnScan); if (!row?.remoteRequestId) { showToast("연결된 대여 신청을 찾을 수 없습니다."); return; } qrAdminOperation = { kind: "return", requestId: row.remoteRequestId, equipmentId: row.equipmentId, assetNo: row.assetNo }; void openQrDialog(); }));
+  elements.operatorBody.querySelector("[data-admin-open-qr]")?.addEventListener("click", () => { qrAdminOperation = null; void openQrDialog(); });
   elements.operatorBody.querySelector("#operatorEquipmentForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -1618,26 +1653,28 @@ function renderOperatorDashboard(profile) {
   }));
   const updateApproval = async (applicationId, nextStatus, silent = false) => {
     const application = state.applications.find((entry) => entry.id === applicationId);
-    if (!application) return;
+    if (!application) return false;
     const adapter = window.BorrowbomSupabase;
-    if (adapter && adapter.isReady() && application.remoteRequestId) {
-      const result = await adapter.updateRentalRequestStatus(application.remoteRequestId, nextStatus === "approved" ? "대여 중" : "거절");
-      if (result.error) { showToast("승인 상태를 저장하지 못했어요. 권한과 연결을 확인해주세요.", { centered: true }); return false; }
+    const approve = nextStatus === "approved";
+    if (adapter?.isReady() && application.remoteRequestId) {
+      const result = await adapter.reviewRentalRequest(application.remoteRequestId, approve);
+      if (result?.error) { showToast("승인 상태를 저장하지 못했어요. 관리자 권한과 연결을 확인해주세요.", { centered: true }); return false; }
     }
     const relatedRows = application.remoteRequestId
       ? state.applications.filter((entry) => entry.remoteRequestId === application.remoteRequestId && (entry.requestType || "대여") === "대여")
       : [application];
-    relatedRows.forEach((entry) => { entry.status = nextStatus === "approved" ? "renting" : nextStatus; const asset = equipment.find((item) => item.id === entry.equipmentId); if (asset) { asset.status = nextStatus === "approved" ? "대여 중" : "대여 가능"; asset.stock = nextStatus === "approved" ? 0 : (asset.total || 1); } });
-    if (adapter?.isReady() && application.remoteRequestId) {
-      const assetResults = await Promise.all(relatedRows.map((entry) => window.BorrowbomSupabase.updateEquipmentStatus(entry.equipmentId, nextStatus === "approved" ? "대여 중" : "대여 가능", nextStatus === "approved" ? "대여 신청 승인" : "승인 거절 후 재고 복구")));
-      var assetsSaved = !assetResults.some((result) => result?.error);
-    }
-    recordActivity(nextStatus === "approved" ? "대여 승인" : "대여 거절", `${application.requesterName || ""} · ${application.name} (${application.assetNo})`, "", application.equipmentId, application.remoteRequestId);
+    relatedRows.forEach((entry) => {
+      entry.status = approve ? "approved" : "rejected";
+      entry.requestStatus = approve ? "수령 대기" : "거절";
+      const asset = equipment.find((item) => item.id === entry.equipmentId);
+      if (asset) { asset.status = approve ? "승인 후 수령 대기" : "대여 가능"; asset.stock = approve ? 0 : (asset.total || 1); }
+    });
+    recordActivity(approve ? "대여 승인 · 수령 대기" : "대여 거절", `${application.requesterName || ""} · ${application.name} (${application.assetNo})`, approve ? "실물 수령은 장비 QR 스캔 후 처리" : "", application.equipmentId, application.remoteRequestId);
     writeStorage(storageKeys.applications, state.applications);
     void refreshRentalAvailability();
     renderRentals();
-    if (!silent) { renderOperatorDashboard(profile); showToast(!assetsSaved && adapter?.isReady() ? "신청 상태는 바뀌었지만 장비 상태 일부 저장에 실패했습니다. 목록을 새로고침해 확인해주세요." : nextStatus === "approved" ? "대여 신청을 승인했습니다." : "대여 신청을 거절했습니다."); }
-    return assetsSaved !== false;
+    if (!silent) { renderOperatorDashboard(profile); showToast(approve ? "대여 신청을 승인했습니다. 실제 수령은 기자재실에서 QR 처리 후 시작됩니다." : "대여 신청을 거절했습니다."); }
+    return true;
   };
   elements.operatorBody.querySelectorAll("[data-approve-id]").forEach((button) => button.addEventListener("click", () => updateApproval(button.dataset.approveId, "approved")));
   elements.operatorBody.querySelectorAll("[data-reject-id]").forEach((button) => button.addEventListener("click", () => updateApproval(button.dataset.rejectId, "rejected")));
@@ -2199,7 +2236,8 @@ function renderRentals() {
   const renderRequestCard = (group) => {
     const first = group.items[0];
     const groupDate = first.createdAt ? new Date(first.createdAt).toLocaleDateString("ko-KR", { year: "numeric", month: "numeric", day: "numeric" }) : "";
-    const stateSummary = [...new Set(group.items.map((rental) => getRentalState(rental).label))].join(" · ");
+    const checkedOutCount = group.items.filter((rental) => Boolean(rental.checkedOutAt)).length;
+    const stateSummary = checkedOutCount > 0 && checkedOutCount < group.items.length ? "일부 수령" : [...new Set(group.items.map((rental) => getRentalState(rental).label))].join(" · ");
     const expanded = rentalGroupExpansion.has(group.key) ? rentalGroupExpansion.get(group.key) : activeGroups[0]?.key === group.key;
     const pickupLocations = [...new Set(group.items.filter((rental) => rental.status === "approved").map((rental) => rental.location || equipment.find((item) => item.id === rental.equipmentId)?.location || "309호"))];
     return `<details class="rental-request-card${group.priority === 0 ? " is-overdue" : group.priority === 1 ? " is-due-soon" : ""}" data-rental-group="${escapeHtml(group.key)}" ${expanded ? "open" : ""}>
@@ -2596,7 +2634,7 @@ document.querySelector("#wishForm").addEventListener("submit", submitEquipmentWi
 document.querySelector("#wishSubmit").addEventListener("click", (event) => { if (!readStudentProfile()) { event.preventDefault(); closeDialog(document.querySelector("#wishDialog")); authMode = "login"; openStudentCheck("wish"); } });
 document.querySelector("#mobileRentButton").addEventListener("click", () => { if (readStudentProfile()) openEquipmentPicker(); else openStudentCheck("equipment"); });
 document.querySelector("#mobileReturnButton").addEventListener("click", () => { const profile = readStudentProfile(); if (profile) openReturnWorkspace(profile); else openStudentCheck("return"); });
-document.querySelector("#qrManualButton").addEventListener("click", () => renderQrResult(findEquipmentByCode(elements.qrManualCode.value)));
+document.querySelector("#qrManualButton").addEventListener("click", async () => { await equipmentInitialization; await renderQrResult(findEquipmentByCode(elements.qrManualCode.value)); });
 elements.qrDialog.addEventListener("click", (event) => { if (event.target.closest(".close-qr")) closeDialog(elements.qrDialog); });
 elements.qrDialog.addEventListener("close", () => { if (qrScanner?.isScanning) { try { qrScanner.stop().catch(() => {}); } catch (_) {} } qrScanner = null; });
 
