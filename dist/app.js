@@ -123,7 +123,7 @@ let operatorReturnName = "";
 let pendingApplicationForm = null;
 let pendingExtensionRental = null;
 let pendingReviewEquipmentId = "";
-let detailReturnsToPicker = false;
+let detailReturnTarget = "";
 let authMode = "login";
 let qrAutoAdd = false;
 let qrDecodeBusy = false;
@@ -421,16 +421,25 @@ function openReviewsForItem(id) {
 }
 
 function openDetailFromPicker(id) {
-  detailReturnsToPicker = true;
+  detailReturnTarget = "picker";
   if (elements.equipmentPickerDialog.open) elements.equipmentPickerDialog.close();
   openDetail(id);
 }
 
+function openDetailFromBasket(id) {
+  detailReturnTarget = "basket";
+  if (elements.basketDialog.open) elements.basketDialog.close();
+  openDetail(id);
+}
+
 function closeDetailAndReturn() {
-  if (detailReturnsToPicker && !elements.equipmentPickerDialog.open) {
-    detailReturnsToPicker = false;
+  if (detailReturnTarget) {
+    const returnTarget = detailReturnTarget;
+    detailReturnTarget = "";
     if (elements.detailDialog.open) elements.detailDialog.close();
-    elements.equipmentPickerDialog.showModal();
+    const targetDialog = returnTarget === "picker" ? elements.equipmentPickerDialog : elements.basketDialog;
+    if (returnTarget === "basket") renderBasket();
+    if (!targetDialog.open) targetDialog.showModal();
     syncModalScroll();
     return;
   }
@@ -629,7 +638,7 @@ function addToCart(event, item) {
   else state.cart.push(cartEntry);
   writeStorage(storageKeys.cart, state.cart);
   updateBasketCount();
-  const addButton = form.querySelector(".detail-submit");
+  const addButton = elements.detailFooter.querySelector(".detail-submit");
   addButton.textContent = item.stock === 0 && item.category === "카메라" ? "예약 일정이 담겼어요" : "장바구니에 담겼어요";
   addButton.classList.add("is-added");
   const feedback = elements.detailFooter.querySelector(".detail-add-feedback");
@@ -1662,7 +1671,7 @@ document.querySelector("#basketButton").addEventListener("click", () => {
 document.querySelector("#rentButton").addEventListener("click", () => { if (readStudentProfile()) openEquipmentPicker(); else openStudentCheck("equipment"); });
 document.querySelector("#heroReturnButton").addEventListener("click", () => { const profile = readStudentProfile(); if (profile) openReturnWorkspace(profile); else openStudentCheck("return"); });
 elements.detailDialog.addEventListener("click", (event) => { if (event.target.closest(".close-detail")) closeDetailAndReturn(); });
-elements.detailDialog.addEventListener("cancel", (event) => { if (detailReturnsToPicker) { event.preventDefault(); closeDetailAndReturn(); } });
+elements.detailDialog.addEventListener("cancel", (event) => { if (detailReturnTarget) { event.preventDefault(); closeDetailAndReturn(); } });
 elements.equipmentPickerDialog?.addEventListener("click", (event) => {
   if (event.target.closest(".close-equipment-picker")) closeDialog(elements.equipmentPickerDialog);
   const review = event.target.closest("[data-review-item]");
@@ -1684,7 +1693,7 @@ elements.basketDialog.addEventListener("click", (event) => {
   if (event.target.closest(".close-dialog")) closeDialog(elements.basketDialog);
   const remove = event.target.closest("[data-remove-id]");
   const editDates = event.target.closest("[data-edit-dates]");
-  if (editDates) openDetail(editDates.dataset.editDates);
+  if (editDates) { openDetailFromBasket(editDates.dataset.editDates); return; }
   if (remove) {
     state.cart = state.cart.filter((entry) => entry.equipmentId !== remove.dataset.removeId);
     writeStorage(storageKeys.cart, state.cart); updateBasketCount(); renderBasket(); showToast("바구니에서 장비를 삭제했어요.", { centered: true });
