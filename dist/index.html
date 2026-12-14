@@ -42,7 +42,7 @@
       <section class="hero" id="home" aria-labelledby="heroTitle">
         <div class="hero-inner">
           <div class="hero-copy">
-            <h1 id="heroTitle"><span>이화여자대학교</span><span>조형예술대학</span><span>장비대여</span></h1>
+            <h1 id="heroTitle"><span>이화여자대학교 조형예술대학</span><span>장비 대여</span></h1>
             <div class="hero-actions">
               <button class="primary-action" id="rentButton" type="button">대여하기 (로그인)</button>
               <button class="secondary-button hero-return" id="heroReturnButton" type="button">반납 신청하기</button>
@@ -53,7 +53,6 @@
           <div class="hero-watermark" aria-hidden="true"><img src="assets/ewha-logo.png" alt="" /></div>
         </div>
         <div class="trust-bar" aria-label="서비스 현황">
-          <div><strong id="totalEquipment">48</strong><span>장비 모델</span></div>
           <div><strong>대여 장소</strong><span>서양화과 사무실 302호 / 기자재실 309호</span></div>
           <div><strong>평일 09–17시</strong><span>수령·반납 가능 · 점심 12–13시 · 공휴일 불가</span></div>
         </div>
@@ -62,7 +61,7 @@
       <section class="equipment-section" id="equipment" aria-labelledby="equipmentTitle">
         <div class="section-heading">
           <div>
-            <h2 id="equipmentTitle" tabindex="-1">장비 목록</h2>
+            <div class="equipment-title-line"><h2 id="equipmentTitle" tabindex="-1">장비 목록</h2><span class="equipment-total"><strong id="totalEquipment">48</strong>개 모델</span></div>
           </div>
           <p class="result-summary" id="resultSummary" aria-live="polite"></p>
         </div>
@@ -131,6 +130,7 @@
     </footer>
 
     <dialog class="detail-dialog" id="detailDialog" aria-labelledby="detailTitle">
+      <div class="detail-dialog-header" id="detailDialogHeader" hidden></div>
       <div id="detailContent"></div>
       <div class="detail-dialog-footer" id="detailDialogFooter" hidden></div>
     </dialog>

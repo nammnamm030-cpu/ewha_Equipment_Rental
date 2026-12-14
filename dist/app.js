@@ -87,6 +87,7 @@ if (persistedOperatorEquipment.length) {
 const studentProfileKey = "borrowbom-student-profile-v1";
 const languageKey = "borrowbom-language-v1";
 const themeKey = "borrowbom-theme-v1";
+const equipmentViewKey = "borrowbom-equipment-view-v1";
 const operatorEmail = "nammnamm030@ewhain.net";
 const operatorName = "조아현";
 const operatorStudentNumber = "262MZG03";
@@ -108,7 +109,7 @@ const state = {
   category: "전체",
   query: "",
   preferredDate: "",
-  equipmentView: "cards",
+  equipmentView: localStorage.getItem(equipmentViewKey) === "list" ? "list" : "cards",
   cart: readStorage(storageKeys.cart, []),
   applications: readStorage(storageKeys.applications, []),
   availabilitySchedules: [],
@@ -127,6 +128,7 @@ let pendingApplicationForm = null;
 let pendingExtensionRental = null;
 let pendingReviewEquipmentId = "";
 let detailReturnTarget = "";
+const rentalGroupExpansion = new Map();
 let studentRentalSyncTimer = null;
 let authMode = "login";
 let qrAutoAdd = false;
@@ -167,7 +169,7 @@ const elements = {
   grid: document.querySelector("#equipmentGrid"), filters: document.querySelector("#categoryFilters"),
   search: document.querySelector("#searchInput"), preferredDate: document.querySelector("#availabilityDate"),
   result: document.querySelector("#resultSummary"), empty: document.querySelector("#emptyState"),
-  detailDialog: document.querySelector("#detailDialog"), detailContent: document.querySelector("#detailContent"), detailFooter: document.querySelector("#detailDialogFooter"), equipmentPickerDialog: document.querySelector("#equipmentPickerDialog"), equipmentPickerGrid: document.querySelector("#equipmentPickerGrid"),
+  detailDialog: document.querySelector("#detailDialog"), detailHeader: document.querySelector("#detailDialogHeader"), detailContent: document.querySelector("#detailContent"), detailFooter: document.querySelector("#detailDialogFooter"), equipmentPickerDialog: document.querySelector("#equipmentPickerDialog"), equipmentPickerGrid: document.querySelector("#equipmentPickerGrid"),
   equipmentPickerSearch: document.querySelector("#equipmentPickerSearch"), equipmentPickerCategories: document.querySelector("#equipmentPickerCategories"), headerProfile: document.querySelector("#headerProfile"),
   basketDialog: document.querySelector("#basketDialog"), basketBody: document.querySelector("#basketBody"),
   returnDialog: document.querySelector("#returnDialog"), returnBody: document.querySelector("#returnBody"),
@@ -446,6 +448,13 @@ function equipmentDisplayFields(item) {
   return { name, spec: normalizeBrandModel(item.spec || inferredSpec) };
 }
 
+function equipmentDisplaySpec(item, display = equipmentDisplayFields(item)) {
+  const raw = display.spec || String(item.description || "").replace(/관리번호\s+[^·]+.*$/i, "").replace(item.name || "", "").replace(/^[\s·]+/, "").trim();
+  const spec = normalizeBrandModel(raw);
+  if (!spec || spec.toLocaleLowerCase("ko-KR") === display.name.toLocaleLowerCase("ko-KR")) return "";
+  return spec;
+}
+
 function renderEquipment() {
   const query = state.query.trim().toLocaleLowerCase("ko-KR");
   const seen = new Set();
@@ -462,28 +471,30 @@ function renderEquipment() {
     return categoryMatch && availabilityMatch && queryMatch;
   });
 
+  const modelCount = document.querySelector("#totalEquipment");
+  if (modelCount) modelCount.textContent = String(models.length);
   const cardRows = filtered.map(({ item, units }) => {
     const viewDate = state.preferredDate || toLocalIso(new Date());
     const availableCount = countModelAvailability(units, viewDate);
     const countLabel = `${availableCount}/${units.length}대 가능 · ${state.preferredDate ? formatDate(viewDate) : "오늘"}`;
     const cover = imageUrlForEquipment(item);
     const display = equipmentDisplayFields(item);
-    const spec = display.spec || String(item.description || "").replace(/관리번호\s+[^·]+.*$/i, "").replace(item.name, "").replace(/^[\s·]+/, "").trim();
+    const spec = equipmentDisplaySpec(item, display);
     return `<article class="equipment-card" data-detail-id="${escapeHtml(item.id)}" tabindex="0" role="button" aria-label="${escapeHtml(item.name)} ${t("detail")}">
       <div class="card-visual" style="--visual-bg:${item.color}"><img class="equipment-photo" src="${cover}" alt="${escapeHtml(item.name)} 실제 장비 사진" loading="lazy" /><span class="stock-badge ${availableCount === 0 ? "unavailable" : ""}">${escapeHtml(countLabel)}</span></div>
-      <div class="card-body"><span class="model-category">${item.name.toLocaleLowerCase("ko-KR").includes(String(item.category).toLocaleLowerCase("ko-KR")) ? "" : escapeHtml(item.category)}</span><h3>${escapeHtml(display.name)}</h3><p class="model-spec">${escapeHtml(spec || "주요 사양 미등록")}</p><div class="card-review-row"><button class="review-card-action" type="button" data-review-item="${escapeHtml(item.id)}" aria-label="${escapeHtml(display.name)} 학생 후기 보기"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg><span>후기</span></button></div><div class="card-meta"><button class="detail-button" type="button" data-detail-id="${escapeHtml(item.id)}">상세 보기</button></div><button class="card-rent-button" type="button" data-rent-id="${escapeHtml(item.id)}">${t("rent")}</button></div></article>`;
+      <div class="card-body"><span class="model-category">${item.name.toLocaleLowerCase("ko-KR").includes(String(item.category).toLocaleLowerCase("ko-KR")) ? "" : escapeHtml(item.category)}</span><h3>${escapeHtml(display.name)}</h3>${spec ? `<p class="model-spec">${escapeHtml(spec)}</p>` : ""}<div class="card-review-row"><button class="review-card-action" type="button" data-review-item="${escapeHtml(item.id)}" aria-label="${escapeHtml(display.name)} 학생 후기 보기"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg><span>후기</span></button></div><div class="card-meta"><button class="detail-button" type="button" data-detail-id="${escapeHtml(item.id)}">상세 보기</button></div><button class="card-rent-button" type="button" data-rent-id="${escapeHtml(item.id)}">${t("rent")}</button></div></article>`;
   });
   const listRows = filtered.map(({ item, units }) => {
     const viewDate = state.preferredDate || toLocalIso(new Date());
     const availableCount = countModelAvailability(units, viewDate);
-    const countLabel = `${availableCount}/${units.length}대 · ${state.preferredDate ? formatDate(viewDate) : "오늘"} 가능`;
+    const countLabel = `${availableCount}/${units.length}대 가능 · ${state.preferredDate ? formatDate(viewDate) : "오늘"}`;
     const display = equipmentDisplayFields(item);
-    const spec = display.spec || String(item.description || "").replace(/관리번호\s+[^·]+.*$/i, "").replace(item.name, "").replace(/^[\s·]+/, "").trim();
-    return `<tr data-detail-id="${escapeHtml(item.id)}"><td><img class="equipment-list-photo" src="${imageUrlForEquipment(item)}" alt="" loading="lazy" /></td><td><span class="model-category">${escapeHtml(item.category)}</span><strong>${escapeHtml(display.name)}</strong><small>${escapeHtml(spec || "주요 사양 미등록")}</small></td><td>${escapeHtml(countLabel)}</td><td><button class="review-card-action" type="button" data-review-item="${escapeHtml(item.id)}">☆ 후기</button></td><td><button class="secondary-button" type="button" data-detail-id="${escapeHtml(item.id)}">상세 보기</button></td><td><button class="list-rent-button" type="button" data-rent-id="${escapeHtml(item.id)}" ${availableCount === 0 ? "disabled" : ""}>대여하기</button></td></tr>`;
+    const spec = equipmentDisplaySpec(item, display);
+    return `<tr data-detail-id="${escapeHtml(item.id)}"><td class="list-photo-cell"><img class="equipment-list-photo" src="${imageUrlForEquipment(item)}" alt="${escapeHtml(display.name)}" loading="lazy" /></td><td class="list-name-cell"><span class="model-category">${escapeHtml(item.category)}</span><strong>${escapeHtml(display.name)}</strong>${spec ? `<small>${escapeHtml(spec)}</small>` : ""}</td><td class="list-stock-cell"><span class="stock-badge ${availableCount === 0 ? "unavailable" : ""}">${escapeHtml(countLabel)}</span></td><td class="list-actions-cell"><button class="review-card-action" type="button" data-review-item="${escapeHtml(item.id)}">☆ 후기</button><button class="secondary-button" type="button" data-detail-id="${escapeHtml(item.id)}">상세</button><button class="list-rent-button" type="button" data-rent-id="${escapeHtml(item.id)}" ${availableCount === 0 ? "disabled" : ""}>대여하기</button></td></tr>`;
   });
   elements.grid.classList.toggle("list-view", state.equipmentView === "list");
   elements.grid.innerHTML = state.equipmentView === "list"
-    ? `<div class="equipment-table-wrap"><table class="equipment-table"><thead><tr><th>사진</th><th>장비 모델 / 주요 사양</th><th>희망일 예약 가능 수량</th><th>후기</th><th></th><th>대여</th></tr></thead><tbody>${listRows.join("")}</tbody></table></div>`
+    ? `<div class="equipment-table-wrap"><table class="equipment-table"><thead><tr><th>사진</th><th>장비 모델 / 주요 사양</th><th>대여 가능 수량</th><th>상세 및 대여</th></tr></thead><tbody>${listRows.join("")}</tbody></table></div>`
     : cardRows.join("");
   document.querySelectorAll("[data-equipment-view]").forEach((button) => { const active = button.dataset.equipmentView === state.equipmentView; button.classList.toggle("active", active); button.setAttribute("aria-pressed", String(active)); });
   elements.result.innerHTML = `총 <strong>${filtered.length}개 모델</strong>`;
@@ -589,15 +600,25 @@ async function openDetail(id) {
   const upcomingSchedules = [...new Map(state.availabilitySchedules.filter((schedule) => modelItemIds.has(schedule.equipmentId) && schedule.endDate >= min).map((schedule) => [`${schedule.equipmentId}:${schedule.startDate}:${schedule.endDate}`, schedule])).values()].sort((a, b) => a.startDate.localeCompare(b.startDate));
   const scheduleMarkup = upcomingSchedules.length ? `<div class="calendar-reservation-list"><strong>예약·대여 일정</strong>${upcomingSchedules.map((schedule) => `<p>${formatDate(schedule.startDate)} 대여 · ${formatDate(schedule.endDate)} 반납 예정</p>`).join("")}</div>` : `<div class="calendar-reservation-list"><strong>예약·대여 일정</strong><p>표시할 예약 일정이 없습니다.</p></div>`;
   const holidayAdminButton = canManageHolidays ? `<button class="holiday-admin-button" type="button">관리자 휴일 설정</button>` : "";
+  elements.detailHeader.innerHTML = `<div><p class="section-kicker">${escapeHtml(item.category)} · 모델별 장비 ${modelItems.length}대</p><h2 id="detailTitle">${escapeHtml(display.name)}</h2></div><button class="icon-button close-detail" type="button" aria-label="상세 창 닫기">×</button>`;
+  elements.detailHeader.hidden = false;
   elements.detailContent.innerHTML = `
     <div class="detail-layout">
       <div class="detail-left-column"><div class="detail-visual" style="--visual-bg:${item.color}"><img class="detail-photo" src="${imageUrlForEquipment(item)}" alt="${escapeHtml(display.name)} 실제 장비 사진" /></div><section class="detail-left-info"><h3>주요 사양</h3><p class="detail-description">${escapeHtml(display.spec || String(item.description || "주요 사양 미등록").replace(/관리번호\s+[^·]+.*$/i, "").trim())}</p><div class="detail-section detail-components"><h3>구성품</h3><ul>${item.components.map((part) => `<li>${escapeHtml(part)}</li>`).join("")}</ul></div></section></div>
       <div class="detail-pane">
-        <div class="dialog-topline">
-          <div><p class="section-kicker">${escapeHtml(item.category)} · 모델별 장비 ${modelItems.length}대</p><h2 id="detailTitle">${escapeHtml(display.name)}</h2></div>
-          <button class="icon-button close-detail" type="button" aria-label="상세 창 닫기">×</button>
-        </div>
         <form id="dateForm" novalidate>
+          <div class="detail-section detail-date-section">
+            <h3>대여 기간</h3>
+            <div class="date-fields">
+              <div class="field"><label for="startDateButton">대여일</label><button class="date-trigger" id="startDateButton" type="button" data-date-trigger="startDate" aria-expanded="false" aria-controls="dateCalendar">${formatDate(selectedStart)}</button><input id="startDate" name="startDate" type="hidden" value="${selectedStart}" required /></div>
+              <div class="field"><label for="endDateButton">반납일</label><button class="date-trigger" id="endDateButton" type="button" data-date-trigger="endDate" aria-expanded="false" aria-controls="dateCalendar">${formatDate(defaultEnd)}</button><input id="endDate" name="endDate" type="hidden" value="${defaultEnd}" required /></div>
+            </div>
+            <div class="date-calendar" id="dateCalendar" data-date-calendar hidden><div class="date-calendar-heading"><button type="button" data-calendar-shift="-1" aria-label="이전 달">‹</button><strong data-calendar-title aria-live="polite"></strong><button type="button" data-calendar-shift="1" aria-label="다음 달">›</button></div><div class="date-calendar-grid" data-calendar-grid></div><p class="date-calendar-legend"><span class="calendar-legend-booked">밑줄: 예약된 장비 있음</span><span class="calendar-legend-full">회색: 전체 예약 마감</span><span class="calendar-legend-holiday">빨강: 휴일</span></p>${scheduleMarkup}</div>
+            <p class="date-availability-note">밑줄은 일부 또는 전체 장비가 예약된 날짜예요. 전체 마감일은 선택할 수 없고, 일부 예약일은 남은 관리번호를 선택할 수 있어요.</p>
+            <p class="holiday-note">주말 및 지정 휴무일에는 수령·반납이 불가능합니다.</p>
+            ${holidayAdminButton}
+            <p class="form-error" id="dateError" role="alert"></p>
+          </div>
           <div class="field model-unit-field"><label for="equipmentUnit">장비 선택</label><select id="equipmentUnit" name="equipmentUnit"><option value="auto" ${initialUnit === "auto" ? "selected" : ""}>가능한 장비 자동 배정</option>${modelItems.map((unit) => `<option value="${escapeHtml(unit.id)}" ${initialUnit === unit.id ? "selected" : ""}>${escapeHtml(unit.assetNo || unit.id)}${unit.id === initialUnit ? " · 선택됨" : ""}</option>`).join("")}</select><small>원하는 관리번호를 직접 선택하거나 자동 배정을 이용할 수 있습니다.</small></div>
           <div class="field model-quantity-field"><label for="equipmentQuantity">대여 수량</label><select id="equipmentQuantity" name="equipmentQuantity" ${initialUnit !== "auto" || availableInitial === 0 ? "disabled" : ""}>${Array.from({length: Math.max(1, availableInitial)}, (_, index) => `<option value="${index + 1}" ${index === 0 ? "selected" : ""}>${index + 1}대</option>`).join("")}</select><small class="quantity-availability">선택 기간 대여 가능 ${availableInitial}대</small></div>
           <div class="detail-section">
@@ -614,7 +635,6 @@ async function openDetail(id) {
           </div>
         </form>
         <div class="detail-facts">
-          <div class="fact"><span>선택 일정 가능 수량</span><strong>${countModelAvailability(modelItems, selectedStart, defaultEnd)}개 / 총 ${modelItems.length}개</strong></div>
           <div class="fact"><span>최대 대여</span><strong>${item.maxDays}일</strong></div>
           <div class="fact"><span>수령 장소</span><strong>${item.location}</strong></div>
           <div class="fact"><span>보증 방식</span><strong>${item.deposit}</strong></div>
@@ -2079,13 +2099,13 @@ function renderRentals() {
     const displayState = getRentalState(rental);
     const daysLeft = Math.ceil((new Date(`${rental.endDate}T00:00:00`) - new Date(`${today}T00:00:00`)) / 86400000);
     const timing = rental.status === "renting" ? daysLeft < 0 ? `연체 ${Math.abs(daysLeft)}일` : daysLeft <= 3 ? daysLeft === 0 ? "오늘 반납" : `반납 D-${daysLeft}` : "" : "";
-    const modelName = linkedItem?.modelName || rental.name || "장비";
+    const linkedDisplay = linkedItem ? equipmentDisplayFields(linkedItem) : null;
+    const modelName = linkedDisplay?.name || rental.modelName || rental.name || "장비";
     return `<article class="rental-equipment-row rental-state-${escapeHtml(displayState.key)}">
       <img class="rental-equipment-thumb" src="${escapeHtml(imageUrlForEquipment(linkedItem || rental))}" alt="" />
-      <div class="rental-equipment-copy"><strong>${escapeHtml(modelName)}</strong><span>관리번호 ${escapeHtml(rental.assetNo || linkedItem?.assetNo || "미등록")}</span></div>
+      <div class="rental-equipment-copy"><strong>${linkedItem ? `${escapeHtml(linkedItem.category)} · ` : ""}${escapeHtml(modelName)}</strong><span>관리번호 ${escapeHtml(rental.assetNo || linkedItem?.assetNo || "미등록")}</span></div>
       <div class="rental-equipment-state"><span class="status-chip ${escapeHtml(displayState.key)}">${escapeHtml(displayState.label)}</span>${timing ? `<small class="rental-countdown${daysLeft < 0 ? " is-overdue" : ""}">${timing}</small>` : ""}</div>
       <div class="rental-equipment-actions">
-        ${rental.status === "approved" ? `<button class="rental-pickup-button" type="button" data-pickup-info="${escapeHtml(rental.location || linkedItem?.location || "309호")}">수령 안내</button>` : ""}
         ${["renting", "overdue", "extension-review"].includes(displayState.key) ? `${displayState.key !== "extension-review" ? `<button class="rental-extension-button" type="button" data-extension-rental="${escapeHtml(rental.id)}">연장</button>` : ""}<button class="rental-return-button" type="button" data-return-one="${escapeHtml(rental.equipmentId)}">반납 신청</button>` : ""}
         ${["applied", "신청"].includes(rental.status) ? `<button class="rental-cancel-button" type="button" data-cancel-rental="${escapeHtml(rental.id)}">신청 취소</button>` : ""}
         ${["returned", "rejected", "cancelled"].includes(rental.status) ? `<button class="rental-print-button" type="button" data-print-rental="${escapeHtml(rental.id)}">내역</button>` : ""}
@@ -2096,23 +2116,28 @@ function renderRentals() {
   const renderRequestCard = (group) => {
     const first = group.items[0];
     const groupDate = first.createdAt ? new Date(first.createdAt).toLocaleDateString("ko-KR", { year: "numeric", month: "numeric", day: "numeric" }) : "";
-    return `<article class="rental-request-card${group.priority === 0 ? " is-overdue" : group.priority === 1 ? " is-due-soon" : ""}">
-      <header class="rental-request-heading"><strong>대여 신청 <span>${group.items.length}개 장비</span></strong>${groupDate ? `<small>${groupDate} 신청</small>` : ""}</header>
+    const stateSummary = [...new Set(group.items.map((rental) => getRentalState(rental).label))].join(" · ");
+    const expanded = rentalGroupExpansion.has(group.key) ? rentalGroupExpansion.get(group.key) : activeGroups[0]?.key === group.key;
+    const pickupLocations = [...new Set(group.items.filter((rental) => rental.status === "approved").map((rental) => rental.location || equipment.find((item) => item.id === rental.equipmentId)?.location || "309호"))];
+    return `<details class="rental-request-card${group.priority === 0 ? " is-overdue" : group.priority === 1 ? " is-due-soon" : ""}" data-rental-group="${escapeHtml(group.key)}" ${expanded ? "open" : ""}>
+      <summary class="rental-request-heading"><strong>대여 신청 <span>${group.items.length}개</span></strong><span class="rental-request-summary-meta"><span>${formatDate(first.startDate)} – ${formatDate(first.endDate)}</span>${groupDate ? `<small>${groupDate}</small>` : ""}<em>${escapeHtml(stateSummary)}</em></span></summary>
       <div class="rental-request-meta"><span><small>대여 기간</small><strong>${formatDate(first.startDate)} – ${formatDate(first.endDate)}</strong></span><span><small>이용 목적</small><strong>${escapeHtml(first.purpose || "대여 신청")}</strong></span></div>
       <div class="rental-equipment-list">${group.items.map(renderEquipmentRow).join("")}</div>
-    </article>`;
+      ${pickupLocations.map((location) => `<button class="rental-pickup-button request-pickup-button" type="button" data-pickup-info="${escapeHtml(location)}">수령 안내 · ${escapeHtml(location)}</button>`).join("")}
+    </details>`;
   };
   const bulkReturn = activeGroups.flatMap((group) => group.items).filter((rental) => rental.status === "renting").length > 1 ? `<button class="bulk-return-button" type="button" data-return-bulk>여러 장비 일괄 반납 신청</button>` : "";
   elements.rentalList.innerHTML = `<div class="rental-summary-strip" aria-label="대여 현황 요약">
-      <button type="button" data-rental-quick-filter="applied"><span>신청 대기</span><strong>${statusCounts.applied}</strong></button>
-      <button type="button" data-rental-quick-filter="approved"><span>수령 대기</span><strong>${statusCounts.approved}</strong></button>
-      <button type="button" data-rental-quick-filter="renting"><span>대여 중</span><strong>${statusCounts.renting}</strong></button>
-      <button type="button" data-rental-quick-filter="due"><span>반납 임박</span><strong>${statusCounts.due}</strong></button>
+      <button type="button" data-rental-quick-filter="applied"><span>신청 대기</span><strong>${statusCounts.applied}<small>개</small></strong></button>
+      <button type="button" data-rental-quick-filter="approved"><span>수령 대기</span><strong>${statusCounts.approved}<small>개</small></strong></button>
+      <button type="button" data-rental-quick-filter="renting"><span>대여 중</span><strong>${statusCounts.renting}<small>개</small></strong></button>
+      <button type="button" data-rental-quick-filter="due"><span>반납 임박</span><strong>${statusCounts.due}<small>개</small></strong></button>
     </div>
     <div class="rental-view-toolbar"><div class="rental-view-tabs" role="tablist" aria-label="대여 내역 구분"><button type="button" role="tab" aria-selected="${rentalsViewTab === "active"}" data-rentals-tab="active">진행 중 <span>${activeGroups.length}</span></button><button type="button" role="tab" aria-selected="${rentalsViewTab === "past"}" data-rentals-tab="past">지난 대여 <span>${pastGroups.length}</span></button></div><select aria-label="상태별 필터" data-rental-status-filter>${statusOptions.map(([value, label]) => `<option value="${value}"${rentalsStatusFilter === value ? " selected" : ""}>${label}</option>`).join("")}</select></div>
     ${bulkReturn}
     <div class="rental-group-heading"><h3>${rentalsViewTab === "active" ? "진행 중인 대여" : "지난 대여"}</h3><span>${visibleGroups.length}건</span></div>
     <div class="rental-request-list">${visibleGroups.length ? visibleGroups.map(renderRequestCard).join("") : `<p class="rental-empty">${rentalsViewTab === "active" ? "표시할 진행 중 대여가 없습니다." : "지난 대여 내역이 없습니다."}</p>`}</div>`;
+  elements.rentalList.querySelectorAll("[data-rental-group]").forEach((group) => group.addEventListener("toggle", () => rentalGroupExpansion.set(group.dataset.rentalGroup, group.open)));
   elements.rentalList.querySelectorAll("[data-rentals-tab]").forEach((button) => button.addEventListener("click", () => {
     rentalsViewTab = button.dataset.rentalsTab;
     rentalsStatusFilter = "all";
@@ -2138,6 +2163,9 @@ function renderRentals() {
   elements.rentalList.querySelectorAll("[data-cancel-rental]").forEach((button) => button.addEventListener("click", async () => {
     const rental = state.applications.find((entry) => entry.id === button.dataset.cancelRental);
     if (!rental || !["applied", "신청"].includes(rental.status)) return;
+    const linkedItem = equipment.find((item) => item.id === rental.equipmentId);
+    const model = linkedItem ? equipmentDisplayFields(linkedItem).name : rental.name || "장비";
+    if (!window.confirm(`${model} · 관리번호 ${rental.assetNo || linkedItem?.assetNo || "미등록"} 신청을 취소할까요?`)) return;
     const adapter = window.BorrowbomSupabase;
     if (adapter && adapter.isReady() && rental.remoteRequestId) await adapter.updateRentalRequestStatus(rental.remoteRequestId, "취소");
     rental.status = "cancelled";
@@ -2361,7 +2389,7 @@ elements.search.addEventListener("input", (event) => { state.query = event.targe
 elements.preferredDate.min = toLocalIso(new Date());
 elements.preferredDate.value = state.preferredDate;
 elements.preferredDate.addEventListener("change", (event) => { state.preferredDate = event.target.value; renderEquipment(); });
-document.querySelectorAll("[data-equipment-view]").forEach((button) => button.addEventListener("click", () => { state.equipmentView = button.dataset.equipmentView; renderEquipment(); }));
+document.querySelectorAll("[data-equipment-view]").forEach((button) => button.addEventListener("click", () => { state.equipmentView = button.dataset.equipmentView; localStorage.setItem(equipmentViewKey, state.equipmentView); renderEquipment(); }));
 document.querySelector("#resetFilters").addEventListener("click", () => {
   state.category = "전체"; state.query = ""; state.preferredDate = "";
   elements.search.value = ""; elements.preferredDate.value = "";
@@ -2375,6 +2403,7 @@ document.querySelector("#basketButton").addEventListener("click", () => {
 document.querySelector("#rentButton").addEventListener("click", () => { if (readStudentProfile()) openEquipmentPicker(); else openStudentCheck("equipment"); });
 document.querySelector("#heroReturnButton").addEventListener("click", () => { const profile = readStudentProfile(); if (profile) openReturnWorkspace(profile); else openStudentCheck("return"); });
 elements.detailDialog.addEventListener("click", (event) => { if (event.target.closest(".close-detail")) closeDetailAndReturn(); });
+elements.detailDialog.addEventListener("close", () => { elements.detailHeader.hidden = true; });
 elements.detailDialog.addEventListener("cancel", (event) => { if (detailReturnTarget) { event.preventDefault(); closeDetailAndReturn(); } });
 elements.equipmentPickerDialog?.addEventListener("click", (event) => {
   if (event.target.closest(".close-equipment-picker")) closeDialog(elements.equipmentPickerDialog);
@@ -2525,3 +2554,21 @@ const initialQrCode = new URLSearchParams(window.location.hash.replace(/^#/, "")
 if (initialQrCode) {
   equipmentInitialization.then(() => { qrAutoAdd = true; qrHandled = false; renderQrResult(findEquipmentByCode(initialQrCode)); });
 }
+
+
+function syncMobileStickyActions() {
+  const sticky = document.querySelector(".mobile-sticky-actions");
+  const rent = document.querySelector("#rentButton");
+  const returnButton = document.querySelector("#heroReturnButton");
+  if (!sticky || !rent || !returnButton) return;
+  const mobile = window.matchMedia("(max-width: 620px)").matches;
+  const visible = [rent, returnButton].some((button) => { const rect = button.getBoundingClientRect(); return rect.bottom > 0 && rect.top < window.innerHeight; });
+  sticky.hidden = !mobile || visible;
+}
+window.addEventListener("scroll", syncMobileStickyActions, { passive: true });
+window.addEventListener("resize", syncMobileStickyActions, { passive: true });
+if ("IntersectionObserver" in window) {
+  const heroActionObserver = new IntersectionObserver(syncMobileStickyActions, { threshold: 0.01 });
+  [document.querySelector("#rentButton"), document.querySelector("#heroReturnButton")].filter(Boolean).forEach((button) => heroActionObserver.observe(button));
+}
+requestAnimationFrame(syncMobileStickyActions);
