@@ -450,7 +450,7 @@ function openDetail(id) {
             <button class="holiday-admin-button" type="button">관리자 휴일 설정</button>
             <p class="form-error" id="dateError" role="alert"></p>
           </div>
-          <button class="primary-button detail-submit" type="submit" ${canRequest ? "" : "disabled"}>${item.stock === 0 && item.category === "카메라" ? "카메라 예약 신청" : item.stock === 0 ? t("unavailable") : t("addCart")}</button>
+          <button class="primary-button detail-submit${cartSchedule ? " is-added" : ""}" type="submit" ${canRequest ? "" : "disabled"}>${item.stock === 0 && item.category === "카메라" ? (cartSchedule ? "예약 일정 수정" : "카메라 예약 신청") : item.stock === 0 ? t("unavailable") : cartSchedule ? "대여 일정 수정" : "장바구니에 추가"}</button>
         </form>
       </div>
     </div>`;
@@ -576,9 +576,11 @@ function addToCart(event, item) {
   else state.cart.push(cartEntry);
   writeStorage(storageKeys.cart, state.cart);
   updateBasketCount();
-  closeDialog(elements.detailDialog);
+  const addButton = form.querySelector(".detail-submit");
+  addButton.textContent = item.stock === 0 && item.category === "카메라" ? "예약 일정이 담겼어요" : "장바구니에 담겼어요";
+  addButton.classList.add("is-added");
   if (elements.basketDialog.open) renderBasket();
-  showToast(`${item.name}을(를) ${item.stock === 0 && item.category === "카메라" ? "예약 바구니에 담았어요." : "대여 바구니에 담았어요."}`);
+  showToast(`${item.name}을(를) 장바구니에 담았어요. 창은 열려 있어요.`);
 }
 
 function renderBasket() {
