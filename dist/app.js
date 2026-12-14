@@ -1570,7 +1570,7 @@ elements.equipmentPickerDialog?.addEventListener("click", (event) => {
   const review = event.target.closest("[data-review-item]");
   if (review) { event.preventDefault(); event.stopPropagation(); closeDialog(elements.equipmentPickerDialog); openReviewsForItem(review.dataset.reviewItem); return; }
   const rent = event.target.closest("[data-picker-rent]");
-  if (rent) { closeDialog(elements.equipmentPickerDialog); openDetail(rent.dataset.pickerRent); }
+  if (rent) openDetail(rent.dataset.pickerRent);
   const card = event.target.closest("[data-picker-detail]");
   if (card && !rent) openDetail(card.dataset.pickerDetail);
 });
