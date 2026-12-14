@@ -436,8 +436,9 @@
 .preferred-date-filter { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: #4e5c53; font-size: 13px; white-space: nowrap; }
 .preferred-date-filter input { min-width: 140px; min-height: 40px; padding: 4px 2px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 14px; }
 .equipment-view-tools { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: -8px 0 12px; color: #68766d; font-size: 12px; }
-.equipment-view-tools button { min-height: 34px; padding: 0 11px; border: 1px solid #dfe6e1; border-radius: 5px; background: #fff; color: #53645a; font-size: 12px; cursor: pointer; }
-  .equipment-view-tools button svg { display: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.equipment-view-tools button { display:grid; place-items:center; width:42px; min-width:42px; min-height:42px; padding:0; border:1px solid #dfe6e1; border-radius:5px; background:#fff; color:#53645a; font-size:0; cursor:pointer; }
+.equipment-view-tools > span, .equipment-view-tools button > span { display:none; }
+  .equipment-view-tools button svg { display:block; width:20px; height:20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .equipment-view-tools button.active { border-color: #00462a; background: #00462a; color: #fff; }
 .equipment-grid.list-view { display: block !important; overflow: visible !important; padding: 0 !important; }
 .equipment-table-wrap { overflow-x: auto; border: 1px solid #e2e8e3; border-radius: 7px; background: #fff; }
@@ -700,7 +701,7 @@
 
   .hero-inner { padding:12px 0 10px !important; }
   .hero-actions { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px !important; margin:0 !important; }
-  .hero-actions .primary-action,.hero-actions .hero-return,.hero-actions .qr-hero-button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; width:100%; min-width:0; min-height:80px !important; padding:6px 2px; border:0 !important; border-radius:0 !important; background:transparent !important; color:#fff !important; box-shadow:none !important; font-size:14px !important; line-height:1.25; white-space:nowrap; }
+  .hero-actions .primary-action,.hero-actions .hero-return,.hero-actions .qr-hero-button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; width:100%; min-width:0; min-height:92px !important; padding:14px 2px 16px; border:0 !important; border-radius:0 !important; background:transparent !important; color:#fff !important; box-shadow:none !important; font-size:14px !important; line-height:1.25; white-space:nowrap; }
   .hero-actions .primary-action:hover,.hero-actions .hero-return:hover,.hero-actions .qr-hero-button:hover { background:rgb(255 255 255 / 7%) !important; }
   .hero-menu-icon,.hero-actions > button > .hero-menu-icon { display:block !important; visibility:visible !important; width:44px; height:44px; flex:none; opacity:1 !important; }
   .qr-icon { width:44px; height:44px; }
@@ -709,7 +710,7 @@
   .trust-bar div,.trust-bar div:not(:first-child) { display:flex; flex-direction:column; min-width:0; min-height:0 !important; padding:9px 0 !important; border:0 !important; text-align:left; }
   .trust-bar div + div { border-top:0 !important; }
   .trust-bar strong { font-size:13px; line-height:1.4; }
-  .trust-bar span { margin-top:3px; font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
+  .trust-bar span { margin-top:3px; font-size:11px; line-height:1.45; overflow-wrap:anywhere; }
 
   .equipment-section { width:calc(100% - 32px) !important; padding-top:18px !important; padding-bottom:28px !important; }
   .equipment-section .section-heading { margin:0 0 10px; }
@@ -747,7 +748,7 @@
   .equipment-list-photo { display:block; width:48px; height:46px; object-fit:contain; }
   .equipment-table .list-name-cell { grid-column:2; grid-row:1; min-width:0; overflow:hidden; }
   .equipment-table .list-name-cell .model-category { margin-bottom:2px; color:#657269; font-size:13px; line-height:1.3; }
-  .equipment-table .list-name-cell strong { overflow:hidden; font-size:15px; line-height:1.35; text-overflow:ellipsis; white-space:nowrap; }
+  .equipment-table .list-name-cell strong { overflow:hidden; font-size:17px; line-height:1.3; text-overflow:ellipsis; white-space:nowrap; }
   .equipment-table .list-name-cell small { overflow:hidden; margin-top:2px; font-size:13px; line-height:1.3; text-overflow:ellipsis; white-space:nowrap; }
   .equipment-table .list-stock-cell { grid-column:2; grid-row:2; justify-self:start; min-width:0; max-width:100%; overflow:hidden; }
   .equipment-table .list-stock-cell .stock-badge { position:static; display:inline-block; box-sizing:border-box; max-width:100%; padding:3px 6px; font-size:12px !important; line-height:1.35; white-space:normal !important; overflow-wrap:anywhere; }
@@ -857,8 +858,9 @@
   .desktop-nav button,.desktop-nav a { font-size:12px !important; }
   .hero-inner,.trust-bar { width:calc(100% - 32px) !important; }
   .hero-actions { gap:4px !important; }
-  .hero-actions .primary-action,.hero-actions .hero-return,.hero-actions .qr-hero-button { min-height:76px !important; font-size:13px !important; }
+  .hero-actions .primary-action,.hero-actions .hero-return,.hero-actions .qr-hero-button { min-height:88px !important; padding:12px 2px; font-size:13px !important; }
   .hero-menu-icon,.hero-actions > button > .hero-menu-icon { width:40px; height:40px; }
+  .equipment-table .list-name-cell strong { font-size:16px; }
   .rental-summary-strip button span { font-size:13px; }
   .rental-request-heading { grid-template-columns:minmax(0,1fr) minmax(0,1.05fr) 16px; gap:4px; padding-right:7px; padding-left:7px; }
   .rental-request-heading > strong { font-size:16px; }
@@ -870,6 +872,26 @@
 
 /* Small-screen popup geometry guard: reset centered offsets and bound every dialog. */
 @media (max-width:620px) {
+  .nav-content-dialog[open], .wish-dialog[open] {
+    position:fixed !important; inset:0 !important; top:0 !important; right:0 !important; bottom:0 !important; left:0 !important;
+    display:flex; flex-direction:column; box-sizing:border-box; width:100vw !important; height:100vh !important; height:100dvh !important;
+    max-width:none !important; max-height:100dvh !important; margin:0 !important; padding:env(safe-area-inset-top) 0 0;
+    border:0 !important; border-radius:0 !important; overflow:hidden; transform:none !important; translate:none !important;
+  }
+  .nav-content-dialog > .dialog-header, .wish-dialog > .dialog-header { position:relative; z-index:2; display:flex; flex:0 0 auto; align-items:center; min-height:54px; padding:4px 12px 4px 16px; border-bottom:1px solid #e1e7e2; background:#fff; }
+  .nav-content-dialog > .dialog-header h2, .wish-dialog > .dialog-header h2 { margin:0; font-size:20px; }
+  .nav-content-dialog > .nav-content-body, .wish-dialog > .wish-body { flex:1 1 auto; min-width:0; min-height:0; width:100%; box-sizing:border-box; padding:12px 16px calc(20px + env(safe-area-inset-bottom)); overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+  .nav-content-body .rental-list { max-height:none; overflow:visible; }
+  .wish-dialog .wish-body { padding-bottom:calc(24px + env(safe-area-inset-bottom)); }
+  #guideDialogTitle { font-size:24px !important; }
+  #guideDialogBody .guide-section { display:block; width:100%; margin:0; padding:0; }
+  #guideDialogBody .guide-intro { display:block; margin:0 0 18px; padding:0; }
+  #guideDialogBody .steps-list { grid-template-columns:minmax(0,1fr); gap:20px; margin:0; padding:0; }
+  #guideDialogBody .steps-list > li { grid-template-columns:28px minmax(0,1fr); gap:10px; min-width:0; padding:0; }
+  #guideDialogBody .steps-list > li > div { min-width:0; }
+  #guideDialogBody .steps-list > li > div > strong { display:block; font-size:16px; line-height:1.4; word-break:keep-all; }
+  #guideDialogBody .steps-list > li > div > p { margin:7px 0 0; color:#34443a; font-size:15px; line-height:1.6; word-break:keep-all; overflow-wrap:normal; }
+  #guideDialogBody .steps-list > li > div > p strong { color:#20372a; font-weight:700; }
   dialog[open]:not(.detail-dialog):not(.equipment-picker-dialog):not(.rentals-modal):not(.operator-dialog) {
     box-sizing: border-box;
     max-width: calc(100vw - 16px);
