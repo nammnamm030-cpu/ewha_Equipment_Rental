@@ -216,6 +216,19 @@
   .operator-summary strong { font-size: 18px; overflow-wrap: anywhere; }
   .approval-card { padding: 18px; border-radius: 6px; }.approval-card strong { font-size: 16px; }.approval-card span { font-size: 14px; }.approval-card small { font-size: 13px; }
   .approval-actions button { min-height: 40px; font-size: 14px; }.return-review-reason { font-size: 14px; }
+  .operator-wish-list { display: grid; gap: 0; }
+  .operator-wish-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid #e6ebe7; }
+  .operator-wish-row > div { display: grid; gap: 4px; }
+  .operator-wish-row strong { font-size: 15px; font-weight: 650; }
+  .operator-wish-row span, .operator-wish-row time { color: #68776d; font-size: 13px; }
+  .confirm-dialog { width: min(540px, calc(100% - 32px)); }
+  .confirm-equipment-list { display: grid; gap: 10px; max-height: min(40vh, 320px); overflow: auto; margin: 16px 0 20px; }
+  .confirm-equipment-row { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; gap: 12px; padding: 10px; border: 1px solid #e1e8e2; border-radius: 7px; background: #fbfcfb; }
+  .confirm-equipment-row img { width: 62px; height: 58px; object-fit: contain; padding: 3px; border-radius: 4px; background: #f1f5f2; mix-blend-mode: multiply; }
+  .confirm-equipment-row > div { display: grid; gap: 3px; min-width: 0; }
+  .confirm-equipment-row strong { overflow-wrap: anywhere; font-size: 14px; line-height: 1.4; }
+  .confirm-equipment-row span { color: #68776d; font-size: 12px; }
+  .confirm-equipment-row small { color: #00462a; font-size: 13px; font-weight: 600; }
   .inventory-status-row strong { font-size: 15px; }.inventory-status-row small { font-size: 13px; }.inventory-status-row select { font-size: 14px; min-width: 125px; }
   .operator-qr-item span { font-size: 14px; }.operator-qr-item small { font-size: 13px; }
   .operator-table { font-size: 14px; }.operator-table th { font-size: 13px; }

@@ -112,7 +112,9 @@ const state = {
   cart: readStorage(storageKeys.cart, []),
   applications: readStorage(storageKeys.applications, []),
   language: localStorage.getItem(languageKey) === "en" ? "en" : "ko",
-  theme: localStorage.getItem(themeKey) === "dark" ? "dark" : "light"
+  theme: localStorage.getItem(themeKey) === "dark" ? "dark" : "light",
+  operatorWishes: null,
+  operatorWishesError: ""
 };
 let returnHistory = [];
 let qrScanner = null;
@@ -916,6 +918,23 @@ function openOperatorDashboard(profile) {
   renderOperatorDashboard(profile);
   openDialog(elements.operatorDialog);
   refreshOperatorApplications(profile);
+  refreshOperatorWishes(profile);
+}
+
+async function refreshOperatorWishes(profile) {
+  state.operatorWishes = null;
+  state.operatorWishesError = "";
+  await equipmentInitialization;
+  const adapter = window.BorrowbomSupabase;
+  if (!adapter?.isReady()) state.operatorWishesError = "희망 장비 목록을 불러오지 못했습니다. Supabase 연결을 확인해주세요.";
+  else {
+    try {
+      const result = await adapter.listEquipmentWishes();
+      if (result.error || !Array.isArray(result.data)) state.operatorWishesError = "희망 장비 목록을 불러오지 못했습니다. 잠시 후 다시 열어주세요.";
+      else state.operatorWishes = result.data;
+    } catch (_) { state.operatorWishesError = "희망 장비 목록을 불러오지 못했습니다. 잠시 후 다시 열어주세요."; }
+  }
+  if (document.body.contains(elements.operatorDialog) && elements.operatorDialog.open) renderOperatorDashboard(profile);
 }
 
 async function refreshOperatorApplications(profile) {
@@ -958,10 +977,13 @@ function renderOperatorDashboard(profile) {
   const pendingReturnApplications = applications.filter((application) => (application.requestType || "대여") === "반납" && ["applied", "신청", "보류", "return_hold"].includes(application.status));
   const returnApprovalCards = pendingReturnApplications.length ? pendingReturnApplications.map((application) => `<article class="approval-card return-approval-card" data-return-card="${escapeHtml(application.id)}"><div><strong>${escapeHtml(application.requesterName || "-")} · ${escapeHtml(application.name || "-")}</strong><span>${escapeHtml(application.assetNo || "")} · 반납 신청</span><div class="return-admin-components">${(application.returnComponents || []).length ? application.returnComponents.map((component) => `<label><input type="checkbox" data-return-component /> ${escapeHtml(component)}</label>`).join("") : "<span>구성품 없음</span>"}</div><textarea class="return-review-reason" placeholder="보류/거절 사유 (선택)"></textarea></div><div class="approval-actions"><button class="primary-button" type="button" data-return-approve="${escapeHtml(application.id)}">승인</button><button class="secondary-button" type="button" data-return-hold="${escapeHtml(application.id)}">보류</button><button class="secondary-button" type="button" data-return-reject="${escapeHtml(application.id)}">거절</button></div></article>`).join("") : `<p class="approval-empty">현재 반납 신청이 없습니다.</p>`;
   const returnPanel = `<section class="operator-panel"><div class="operator-panel-heading"><div><p class="section-kicker">RETURN REQUESTS</p><h3>반납 신청 승인</h3><p>학생이 제출한 반납 신청의 구성품을 확인한 뒤 승인·보류·거절할 수 있습니다.</p></div></div><div class="approval-list">${returnApprovalCards}</div></section>`;
+  const wishRows = state.operatorWishes?.length ? state.operatorWishes.map((wish) => `<article class="operator-wish-row"><div><strong>${escapeHtml(wish.equipment_name || "희망 장비")}</strong><span>${escapeHtml(wish.category || "기타")}</span></div><time datetime="${escapeHtml(wish.created_at || "")}">${wish.created_at ? new Date(wish.created_at).toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" }) : "신청일 미상"}</time></article>`).join("") : state.operatorWishesError ? `<p class="approval-empty">${escapeHtml(state.operatorWishesError)}</p>` : state.operatorWishes === null ? `<p class="approval-empty">희망 장비 신청을 불러오는 중입니다.</p>` : `<p class="approval-empty">접수된 희망 장비 신청이 없습니다.</p>`;
+  const wishPanel = `<section class="operator-panel"><div class="operator-panel-heading"><div><p class="section-kicker">EQUIPMENT WISHES</p><h3>희망 장비 신청</h3><p>학생들이 요청한 장비와 종류, 신청일을 확인할 수 있습니다.</p></div></div><div class="operator-wish-list">${wishRows}</div></section>`;
   elements.operatorBody.innerHTML = `<div class="operator-summary"><div><span>등록 장비</span><strong>${equipment.length}대</strong></div><div><span>대여 신청</span><strong>${applications.length}건</strong></div><div><span>운영자</span><strong>${escapeHtml(profile.email)}</strong></div></div>
     <section class="operator-panel"><div class="operator-panel-heading"><div><p class="section-kicker">APPROVALS</p><h3>대여 신청 승인</h3><p>학생이 신청한 대여를 확인한 뒤 승인 또는 거절할 수 있습니다.</p></div><button class="primary-button operator-approve-all" type="button" ${pendingApplications.length ? "" : "disabled"}>전체 승인</button></div><div class="approval-list">${approvalCards}</div></section>
     <section class="operator-panel"><div class="operator-panel-heading"><div><p class="section-kicker">EXTENSIONS</p><h3>연장 신청 승인</h3><p>대여 기간 연장 요청을 확인하고 승인하거나 거절합니다.</p></div></div><div class="approval-list">${extensionCards}</div></section>
     ${returnPanel}
+    ${wishPanel}
     <section class="operator-panel"><div class="operator-panel-heading"><div><p class="section-kicker">EQUIPMENT STATUS</p><h3>장비 대여 상태 관리</h3><p>카테고리를 선택하거나 장비명·식별번호를 검색해 상태를 변경할 수 있습니다.</p></div></div><div class="inventory-toolbar"><label class="inventory-category-filter" for="operatorInventoryCategory">장비 카테고리<select id="operatorInventoryCategory">${inventoryCategories.map((category) => `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`).join("")}</select></label><label class="inventory-search" for="operatorInventorySearch"><span class="sr-only">장비 상태 검색</span><input id="operatorInventorySearch" type="search" placeholder="장비명 또는 식별번호 검색" /></label></div><div class="inventory-status-list">${inventoryRows}</div></section>
     <section class="operator-panel"><div class="operator-panel-heading"><div><p class="section-kicker">ADD EQUIPMENT</p><h3>새 장비 등록</h3><p>식별코드가 <strong>카테고리약어-등록연도-장비번호</strong> 형식으로 자동 부여됩니다. 예: CAM-2026-001</p></div></div>
       <form id="operatorEquipmentForm" class="operator-form" novalidate>
@@ -1279,9 +1301,15 @@ async function submitApplication(event) {
   }
   if (!event.currentTarget.dataset.confirmed) {
     pendingApplicationForm = event.currentTarget;
-    const dates = state.cart.map((entry) => `${formatDate(entry.startDate)} ~ ${formatDate(entry.endDate)}`).join(", ");
+    const confirmationItems = state.cart.map((entry) => {
+      const item = equipment.find((equipmentItem) => equipmentItem.id === entry.equipmentId);
+      if (!item) return "";
+      return `<article class="confirm-equipment-row"><img src="${escapeHtml(imageUrlForEquipment(item))}" alt="" /><div><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(item.assetNo || "")}</span><small>${formatDate(entry.startDate)} ~ ${formatDate(entry.endDate)}</small></div></article>`;
+    }).filter(Boolean).join("");
+    const confirmList = elements.rentalConfirmDialog?.querySelector("#confirmEquipmentList");
+    if (confirmList) confirmList.innerHTML = confirmationItems || '<p class="approval-empty">확인할 장비가 없습니다.</p>';
     const confirmText = elements.rentalConfirmDialog?.querySelector(".confirm-body p");
-    if (confirmText) confirmText.textContent = `선택한 대여 기간(${dates})과 반납일을 확인하셨나요?`;
+    if (confirmText) confirmText.textContent = "신청할 장비와 대여 기간을 확인해주세요.";
     openDialog(elements.rentalConfirmDialog);
     return;
   }
