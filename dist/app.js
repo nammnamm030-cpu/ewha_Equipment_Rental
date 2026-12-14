@@ -408,7 +408,12 @@ function openReviewsForItem(id) {
     return;
   }
   openDetail(id);
-  window.requestAnimationFrame(() => elements.detailContent.querySelector(".equipment-reviews")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  window.requestAnimationFrame(() => {
+    const reviews = elements.detailContent.querySelector(".equipment-reviews");
+    if (!reviews) return;
+    const contentTop = elements.detailContent.getBoundingClientRect().top;
+    elements.detailContent.scrollTop += reviews.getBoundingClientRect().top - contentTop;
+  });
 }
 
 function openDetail(id) {
@@ -472,6 +477,7 @@ function openDetail(id) {
     </div>`;
   elements.detailFooter.innerHTML = `<button class="primary-button detail-submit${cartSchedule ? " is-added" : ""}" type="submit" form="dateForm" ${canRequest ? "" : "disabled"}>${item.stock === 0 && item.category === "카메라" ? (cartSchedule ? "예약 일정 수정" : "카메라 예약 신청") : item.stock === 0 ? t("unavailable") : cartSchedule ? "대여 일정 수정" : "장바구니에 추가"}</button>`;
   elements.detailFooter.hidden = false;
+  elements.detailContent.scrollTop = 0;
   const form = elements.detailContent.querySelector("#dateForm");
   const startInput = form.elements.startDate;
   const endInput = form.elements.endDate;
@@ -1519,8 +1525,10 @@ function syncModalScroll() {
     document.body.style.left = "0";
     document.body.style.width = "100%";
     document.body.classList.add("modal-open");
+    document.documentElement.classList.add("modal-open");
   } else if (!hasOpenDialog && document.body.classList.contains("modal-open")) {
     document.body.classList.remove("modal-open");
+    document.documentElement.classList.remove("modal-open");
     document.body.style.position = "";
     document.body.style.top = "";
     document.body.style.left = "";
@@ -1568,7 +1576,7 @@ elements.detailDialog.addEventListener("click", (event) => { if (event.target.cl
 elements.equipmentPickerDialog?.addEventListener("click", (event) => {
   if (event.target.closest(".close-equipment-picker")) closeDialog(elements.equipmentPickerDialog);
   const review = event.target.closest("[data-review-item]");
-  if (review) { event.preventDefault(); event.stopPropagation(); closeDialog(elements.equipmentPickerDialog); openReviewsForItem(review.dataset.reviewItem); return; }
+  if (review) { event.preventDefault(); event.stopPropagation(); openReviewsForItem(review.dataset.reviewItem); return; }
   const rent = event.target.closest("[data-picker-rent]");
   if (rent) openDetail(rent.dataset.pickerRent);
   const card = event.target.closest("[data-picker-detail]");
