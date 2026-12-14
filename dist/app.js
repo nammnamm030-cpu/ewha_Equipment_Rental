@@ -516,13 +516,21 @@ function renderEquipmentPicker() {
   if (!models.length) elements.equipmentPickerGrid.innerHTML = `<div class="rental-empty">검색 조건에 맞는 장비가 없습니다.</div>`;
 }
 
-function openEquipmentPicker() {
-  const pickerCategories = ["전체", ...new Set(equipment.map((item) => item.category).filter(Boolean))];
-  elements.equipmentPickerCategories.innerHTML = pickerCategories.map((category) => `<button class="filter-button${category === "전체" ? " active" : ""}" type="button" data-picker-category="${escapeHtml(category)}" aria-pressed="${category === "전체"}">${escapeHtml(category)}${category === "전체" ? ` <span>(${new Set(equipment.map((item) => `${item.category}:${item.name}`)).size})</span>` : ""}</button>`).join("");
-  elements.equipmentPickerCategories.dataset.category = "전체";
+async function openEquipmentPicker() {
+  const renderPickerCategories = () => {
+    const pickerCategories = ["전체", ...new Set(equipment.map((item) => item.category).filter(Boolean))];
+    elements.equipmentPickerCategories.innerHTML = pickerCategories.map((category) => `<button class="filter-button${category === "전체" ? " active" : ""}" type="button" data-picker-category="${escapeHtml(category)}" aria-pressed="${category === "전체"}">${escapeHtml(category)}${category === "전체" ? ` <span>(${new Set(equipment.map((item) => `${item.category}:${item.name}`)).size})</span>` : ""}</button>`).join("");
+    elements.equipmentPickerCategories.dataset.category = "전체";
+  };
+  renderPickerCategories();
   elements.equipmentPickerSearch.value = "";
   renderEquipmentPicker();
   openDialog(elements.equipmentPickerDialog);
+  await equipmentInitialization;
+  if (elements.equipmentPickerDialog.open) {
+    renderPickerCategories();
+    renderEquipmentPicker();
+  }
 }
 
 function openReviewsForItem(id) {
