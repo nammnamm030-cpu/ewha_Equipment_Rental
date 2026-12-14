@@ -9,7 +9,7 @@
     --green-soft: #e9f2ed; --shadow: 0 16px 48px rgb(19 38 26 / 10%);
   }
   html { scroll-padding-top: 104px; }
-  body { font-size: 16px; line-height: 1.6; letter-spacing: -.02em; background: #fff; }
+  body { font-family: "Apple SD Gothic Neo", "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif; font-size: 16px; font-weight: 500; line-height: 1.6; letter-spacing: -.018em; background: #fff; font-synthesis: none; }
   body::before, body::after { display: none !important; }
   [hidden] { display: none !important; }
   button, input, select, textarea { font-family: inherit; }
@@ -24,7 +24,10 @@
   .brand { min-width: 0; gap: 12px; }
   .brand-logo { width: 42px; height: 42px; flex-basis: 42px; opacity: 1; }
   .brand-copy { max-width: 330px; line-height: 1.4; }
-  .brand-copy strong { font-size: 17px; font-weight: 700; letter-spacing: -.045em; word-break: keep-all; }
+  .brand-copy strong { font-size: 17px; font-weight: 750; letter-spacing: -.045em; word-break: keep-all; }
+  .section-heading h2, .guide-section h2, .detail-pane h2 { font-weight: 720; }
+  .card-body h3 { font-weight: 650; }
+  .primary-action, .secondary-button, .primary-button, .basket-button, .card-rent-button { font-weight: 650; }
   .desktop-nav { gap: 24px; align-items: center; margin: 0; }
   .desktop-nav a, .desktop-nav button, .nav-request { font-size: 14px; font-weight: 550; color: #505c55; white-space: nowrap; }
   .desktop-nav button { padding: 8px 0; border: 0; background: transparent; font-family: inherit; font-weight: inherit; cursor: pointer; }
@@ -159,13 +162,14 @@
   .auth-intro, .qr-intro, .basket-notice, .return-history-note, .return-history-empty { color: #66746b; font-size: 14px; }
   .form-error { min-height: 0; margin: 6px 0; font-size: 13px; }
   .form-error:empty { display: none; }
-  .equipment-picker-dialog { width: min(1120px, calc(100% - 48px)); }
-  .equipment-picker-body { padding: 24px 28px 28px; }
+  .equipment-picker-dialog[open] { box-sizing: border-box; position: fixed !important; top: 50% !important; left: 50% !important; right: auto !important; bottom: auto !important; width: min(1120px, calc(100vw - 48px)); max-height: calc(100dvh - 48px); margin: 0 !important; overflow: hidden; transform: translate(-50%, -50%); }
+  .equipment-picker-body { box-sizing: border-box; max-height: calc(100dvh - 130px); min-width: 0; padding: 24px 28px 28px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
   .picker-toolbar { display: flex; align-items: stretch; gap: 10px; margin-bottom: 16px; }
   .picker-toolbar input { flex: 1; }
   .picker-qr-button { min-height: 48px; white-space: nowrap; }
-  .picker-cart-button { position: sticky; top: 0; z-index: 4; display: flex; justify-content: center; align-items: center; gap: 10px; width: 100%; margin: 0 0 20px; min-height: 60px; border: 0; border-radius: 7px; color: #fff; background: #00462a; box-shadow: 0 5px 16px rgb(0 70 42 / 16%); font-size: 18px; font-weight: 700; cursor: pointer; }
-  .picker-cart-button span { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 99px; background: #d5e8dc; color: #00462a; font-size: 14px; }
+  .picker-cart-button { position: sticky; bottom: 14px; z-index: 4; display: flex; justify-content: center; align-items: center; gap: 12px; width: 100%; margin: 24px auto 10px; min-height: 60px; border: 0; border-radius: 7px; color: #fff; background: #00462a; box-shadow: 0 5px 16px rgb(0 70 42 / 16%); font-size: 18px; font-weight: 700; cursor: pointer; }
+  .picker-cart-button > svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .picker-cart-count { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 99px; background: #d5e8dc; color: #00462a; font-size: 14px; }
   .detail-submit.is-added { background: #e8f2eb; color: #00462a; border: 1px solid #b2cbb9; }
   .equipment-picker-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; overflow: visible; padding: 0; margin: 0; }
   .equipment-picker-grid .card-visual { height: 174px; flex-basis: 174px; }
@@ -223,6 +227,17 @@
   .review-heading h3 { margin: 0; font-size: 19px; font-weight: 650; }
   .review-heading p:not(.section-kicker) { margin: 6px 0 16px; color: var(--muted); font-size: 13px; line-height: 1.55; }
   .review-list { display: grid; gap: 10px; max-height: 260px; overflow: auto; }
+  .review-scoreboard { display: flex; align-items: center; gap: 15px; margin: 0 0 14px; padding: 13px 16px; border: 1px solid #dce7de; border-radius: 7px; background: #f6f9f6; }
+  .review-score { color: #00462a; font-size: 30px; font-weight: 750; line-height: 1; font-variant-numeric: tabular-nums; }
+  .review-score-copy { display: grid; gap: 1px; }.review-score-copy strong { font-size: 13px; font-weight: 650; }
+  .review-scoreboard .review-stars { font-size: 16px; letter-spacing: .08em; }
+  .review-card-action { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; padding: 3px 7px; border: 1px solid #dce5dd; border-radius: 5px; background: #f8faf8; color: #315c40; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .review-card-action svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+  .review-card-action:hover { background: #edf4ef; }
+  .picker-card-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; margin-top: auto; }
+  .picker-card-actions .review-card-action { min-height: 40px; }
+  .review-write { margin-top: 12px; border-top: 1px solid #e9ede9; }
+  .review-write > summary { padding: 12px 0 4px; color: #315c40; font-size: 13px; font-weight: 650; cursor: pointer; }
   .review-card { display: grid; gap: 8px; padding: 14px; border: 1px solid #e4e9e4; border-radius: 6px; background: #fbfcfb; }
   .review-card-top { display: flex; justify-content: space-between; align-items: center; }
   .review-card-top strong { font-size: 14px; font-weight: 600; }
@@ -289,10 +304,10 @@
     .guide-section { padding: 28px 0; }.guide-intro > p:not(.section-kicker) { font-size: 14px; }.steps-list { grid-template-columns: 1fr 1fr; gap: 22px 16px; }.steps-list strong { font-size: 14px; }.steps-list p { font-size: 13px; }.steps-list li { padding-left: 0; }
     .status-legend { gap: 12px; font-size: 12px; }.rental-item { padding: 16px; gap: 10px; grid-template-columns: 40px minmax(0, 1fr) auto; }.rental-thumb { width: 36px; height: 40px; font-size: 10px; }.rental-name strong { font-size: 15px; }.rental-name span { font-size: 12px; }.status-chip { font-size: 12px; }.rental-detail strong { font-size: 13px; }
     .footer-brand .brand-copy { max-width: 260px; }.footer-brand .brand-copy strong { font-size: 14px; }.footer-contact { font-size: 12px; }.copyright { font-size: 11px; }
-    dialog, .equipment-picker-dialog { max-height: calc(100dvh - 24px); width: calc(100% - 24px); margin: auto; border-radius: 10px !important; }.dialog-header { padding: 18px; }.dialog-header h2, .detail-pane h2 { font-size: 21px; }.dialog-header .section-kicker { font-size: 11px; }
-    .auth-body, .return-body, .basket-body, .qr-body, .confirm-body, .wish-body, .equipment-picker-body { padding: 20px 18px; }.detail-pane { padding: 22px 18px; }.detail-visual { min-height: 205px; }
+    dialog, .equipment-picker-dialog { max-height: calc(100dvh - 24px); width: calc(100% - 24px); margin: auto; border-radius: 10px !important; }.equipment-picker-dialog[open] { top: 50% !important; left: 50% !important; width: calc(100vw - 24px); max-height: calc(100dvh - 24px); margin: 0 !important; transform: translate(-50%, -50%); }.equipment-picker-body { max-height: calc(100dvh - 100px); padding: 20px 18px; }.dialog-header { padding: 18px; }.dialog-header h2, .detail-pane h2 { font-size: 21px; font-weight: 750; }.dialog-header .section-kicker { font-size: 11px; }
+    .auth-body, .return-body, .basket-body, .qr-body, .confirm-body, .wish-body { padding: 20px 18px; }.detail-pane { padding: 22px 18px; }.detail-visual { min-height: 205px; }
     .equipment-picker-grid { grid-template-columns: 1fr 1fr; gap: 10px; }.equipment-picker-grid .card-visual { height: 125px; flex-basis: 125px; }.equipment-picker-grid .equipment-photo { inset: 32px 10px 10px; width: calc(100% - 20px); height: calc(100% - 42px); }.equipment-picker-grid .card-body { padding: 12px; }.equipment-picker-grid .card-body h3 { font-size: 14px; line-height: 1.5; }.equipment-picker-grid .card-code { font-size: 12px; overflow-wrap: anywhere; }.equipment-picker-grid .stock-badge { top: 8px; left: 8px; font-size: 11px; padding: 2px 5px; }.equipment-picker-grid .card-rent-button { font-size: 13px; min-height: 40px; }
-    .picker-toolbar { flex-direction: column; gap: 8px; }.picker-qr-button { width: 100%; }.picker-cart-button { top: 0; min-height: 58px; margin-bottom: 16px; border-radius: 5px; font-size: 17px; }.nav-content-body { padding: 0 18px 20px; }.nav-content-body .steps-list { grid-template-columns: 1fr; }.nav-content-body .rental-item { grid-template-columns: 40px minmax(0, 1fr) auto; }
+    .picker-toolbar { flex-direction: column; gap: 8px; }.picker-qr-button { width: 100%; }.picker-cart-button { bottom: 12px; min-height: 58px; margin: 20px auto 8px; border-radius: 5px; font-size: 17px; }.picker-cart-button > svg { width: 21px; height: 21px; }.nav-content-body { padding: 0 18px 20px; }.nav-content-body .steps-list { grid-template-columns: 1fr; }.nav-content-body .rental-item { grid-template-columns: 40px minmax(0, 1fr) auto; }
     .student-fields { grid-template-columns: 1fr; }.date-fields { grid-template-columns: 1fr 1fr; gap: 10px; }.field label { font-size: 14px; }.field input { font-size: 16px; }
     .basket-item { grid-template-columns: 42px 1fr auto; padding: 12px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }.basket-item-visual { width: 38px; height: 42px; font-size: 10px; }.basket-item strong { font-size: 14px; }.basket-item span { font-size: 12px; }
     .confirm-actions { flex-wrap: wrap; }.confirm-actions button { flex: 1; }.operator-body { padding: 12px; }.operator-panel { padding: 18px; }.approval-actions { flex-wrap: wrap; }.approval-actions button { min-width: 70px; }.inventory-status-row { gap: 8px; }.inventory-status-row strong { font-size: 14px; }.inventory-status-row select { min-width: 110px; }

@@ -120,6 +120,7 @@ let scannedEquipmentId = "";
 let operatorReturnName = "";
 let pendingApplicationForm = null;
 let pendingExtensionRental = null;
+let pendingReviewEquipmentId = "";
 let authMode = "login";
 let qrAutoAdd = false;
 let qrDecodeBusy = false;
@@ -371,6 +372,7 @@ function renderEquipment() {
         <p>${item.description}</p>
         <div class="card-meta">
           <span>${item.location}</span>
+          <button class="review-card-action" type="button" data-review-item="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.name)} 학생 후기 보기"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg><span>후기</span></button>
           <button class="detail-button" type="button" data-detail-id="${item.id}" aria-label="${item.name} ${t("detail")}">${t("detail")}</button>
         </div>
         <button class="card-rent-button" type="button" data-rent-id="${item.id}" ${(item.stock === 0 && item.category !== "카메라") ? "disabled aria-disabled=\"true\"" : ""}>${item.stock === 0 && item.category === "카메라" ? "예약 신청" : item.stock === 0 ? t("unavailable") : t("rent")}</button>
@@ -385,7 +387,7 @@ function renderEquipmentPicker() {
   const query = String(elements.equipmentPickerSearch?.value || "").trim().toLocaleLowerCase("ko-KR");
   const category = elements.equipmentPickerCategories?.dataset.category || "전체";
   const available = equipment.filter((item) => (item.stock > 0 || item.category === "카메라") && (category === "전체" || item.category === category) && (!query || `${item.name} ${item.assetNo} ${item.description}`.toLocaleLowerCase("ko-KR").includes(query)));
-  elements.equipmentPickerGrid.innerHTML = available.map((item) => `<article class="equipment-card" data-picker-detail="${escapeHtml(item.id)}"><div class="card-visual" style="--visual-bg:${item.color}"><img class="equipment-photo" src="${imageUrlForEquipment(item)}" alt="${escapeHtml(item.name)} 실제 장비 사진" loading="lazy" /><span class="stock-badge ${item.stock === 0 ? "unavailable" : ""}">${item.stock === 0 ? "카메라 예약 가능" : `대여 가능 ${item.stock}개`}</span></div><div class="card-body"><span class="card-code">${escapeHtml(item.assetNo || "")}</span><h3>${escapeHtml(item.name)}</h3><button class="card-rent-button" type="button" data-picker-rent="${escapeHtml(item.id)}">${item.stock === 0 ? "예약 신청" : "대여하기"}</button></div></article>`).join("");
+  elements.equipmentPickerGrid.innerHTML = available.map((item) => `<article class="equipment-card" data-picker-detail="${escapeHtml(item.id)}"><div class="card-visual" style="--visual-bg:${item.color}"><img class="equipment-photo" src="${imageUrlForEquipment(item)}" alt="${escapeHtml(item.name)} 실제 장비 사진" loading="lazy" /><span class="stock-badge ${item.stock === 0 ? "unavailable" : ""}">${item.stock === 0 ? "카메라 예약 가능" : `대여 가능 ${item.stock}개`}</span></div><div class="card-body"><span class="card-code">${escapeHtml(item.assetNo || "")}</span><h3>${escapeHtml(item.name)}</h3><div class="picker-card-actions"><button class="review-card-action" type="button" data-review-item="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.name)} 학생 후기 보기"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg><span>후기</span></button><button class="card-rent-button" type="button" data-picker-rent="${escapeHtml(item.id)}">${item.stock === 0 ? "예약 신청" : "대여하기"}</button></div></div></article>`).join("");
   if (!available.length) elements.equipmentPickerGrid.innerHTML = `<div class="rental-empty">검색 조건에 맞는 장비가 없습니다.</div>`;
 }
 
@@ -398,9 +400,21 @@ function openEquipmentPicker() {
   openDialog(elements.equipmentPickerDialog);
 }
 
+function openReviewsForItem(id) {
+  if (!readStudentProfile()) {
+    pendingReviewEquipmentId = id;
+    authMode = "login";
+    openStudentCheck("reviews");
+    return;
+  }
+  openDetail(id);
+  window.requestAnimationFrame(() => elements.detailContent.querySelector(".equipment-reviews")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+}
+
 function openDetail(id) {
   const item = equipment.find((entry) => entry.id === id);
   if (!item) return;
+  const canViewReviews = Boolean(readStudentProfile());
   const today = new Date();
   const min = toLocalIso(today);
   const max = toLocalIso(addDays(today, 13));
@@ -417,6 +431,23 @@ function openDetail(id) {
           <button class="icon-button close-detail" type="button" aria-label="상세 창 닫기">×</button>
         </div>
         <p class="detail-description">${item.description}</p>
+        ${canViewReviews ? `<section class="equipment-reviews" data-review-asset="${escapeHtml(item.assetNo || item.id)}">
+          <div class="review-heading"><div><p class="section-kicker">STUDENT REVIEWS</p><h3>학생 리뷰와 촬영 예시</h3><p>학생들의 사용 경험과 장비별 촬영 예시를 확인해보세요.</p></div></div>
+          <div class="review-scoreboard" data-review-summary><strong class="review-score" data-review-score>—</strong><div class="review-score-copy"><span class="review-stars" data-review-stars>☆☆☆☆☆</span><strong data-review-count>아직 등록된 리뷰가 없어요</strong></div></div>
+          <div class="review-list" data-review-list><p class="review-empty">리뷰를 불러오는 중이에요.</p></div>
+          <details class="review-write"><summary>이 장비 후기 남기기</summary>
+            <form class="review-form" data-review-form>
+              <div class="review-fields">
+                <div class="field"><label>별점</label><select name="rating" required><option value="5">★★★★★ · 5점</option><option value="4">★★★★☆ · 4점</option><option value="3">★★★☆☆ · 3점</option><option value="2">★★☆☆☆ · 2점</option><option value="1">★☆☆☆☆ · 1점</option></select></div>
+                <div class="field"><label for="reviewAlias">닉네임 <small>선택 · 기본 익명</small></label><input id="reviewAlias" name="alias" maxlength="24" placeholder="익명" /></div>
+                <div class="field review-wide"><label for="reviewText">사용 후기</label><textarea id="reviewText" name="review" required maxlength="600" placeholder="사용감, 준비하면 좋은 점 등을 적어주세요."></textarea></div>
+                <div class="field review-wide"><label for="reviewSampleUrl">촬영 예시 링크 <small>선택</small></label><input id="reviewSampleUrl" name="sampleUrl" type="url" maxlength="1000" placeholder="공개 이미지/영상 링크 (https://...)" /><small class="review-help">사진을 공유하려면 공개된 이미지 링크를 붙여넣어 주세요.</small></div>
+              </div>
+              <p class="form-error" data-review-error role="alert"></p>
+              <button class="secondary-button" type="submit">리뷰 등록</button>
+            </form>
+          </details>
+        </section>` : ""}
         <div class="detail-facts">
           <div class="fact"><span>현재 재고</span><strong>${item.stock}개 / 총 ${item.total}개</strong></div>
           <div class="fact"><span>최대 대여</span><strong>${item.maxDays}일</strong></div>
@@ -425,20 +456,6 @@ function openDetail(id) {
         </div>
         <div class="detail-section"><h3>구성품</h3><ul>${item.components.map((part) => `<li>${part}</li>`).join("")}</ul></div>
         <div class="detail-section"><h3>사용 전 확인</h3><div class="caution"><span aria-hidden="true">⚠</span><span>${item.caution}</span></div></div>
-        <section class="equipment-reviews" data-review-asset="${escapeHtml(item.assetNo || item.id)}">
-          <div class="review-heading"><div><p class="section-kicker">STUDENT REVIEWS</p><h3>학생 리뷰와 촬영 예시</h3><p>사용 경험과 참고할 만한 결과물을 공유해주세요. 이름이나 학번은 받지 않아요.</p></div></div>
-          <div class="review-list" data-review-list><p class="review-empty">리뷰를 불러오는 중이에요.</p></div>
-          <form class="review-form" data-review-form>
-            <div class="review-fields">
-              <div class="field"><label>별점</label><select name="rating" required><option value="5">★★★★★ · 5점</option><option value="4">★★★★☆ · 4점</option><option value="3">★★★☆☆ · 3점</option><option value="2">★★☆☆☆ · 2점</option><option value="1">★☆☆☆☆ · 1점</option></select></div>
-              <div class="field"><label for="reviewAlias">닉네임 <small>선택 · 기본 익명</small></label><input id="reviewAlias" name="alias" maxlength="24" placeholder="익명" /></div>
-              <div class="field review-wide"><label for="reviewText">사용 후기</label><textarea id="reviewText" name="review" required maxlength="600" placeholder="사용감, 준비하면 좋은 점 등을 적어주세요."></textarea></div>
-              <div class="field review-wide"><label for="reviewSampleUrl">촬영 예시 링크 <small>선택</small></label><input id="reviewSampleUrl" name="sampleUrl" type="url" maxlength="1000" placeholder="공개 이미지/영상 링크 (https://...)" /><small class="review-help">사진을 공유하려면 공개된 이미지 링크를 붙여넣어 주세요.</small></div>
-            </div>
-            <p class="form-error" data-review-error role="alert"></p>
-            <button class="secondary-button" type="submit">리뷰 등록</button>
-          </form>
-        </section>
         <form id="dateForm" novalidate>
           <div class="detail-section">
             <h3>대여 기간</h3>
@@ -482,8 +499,7 @@ function openDetail(id) {
   });
   form.addEventListener("submit", (event) => addToCart(event, item));
   const reviewForm = elements.detailContent.querySelector("[data-review-form]");
-  reviewForm.addEventListener("submit", (event) => submitEquipmentReview(event, item));
-  loadEquipmentReviews(item);
+  if (reviewForm) { reviewForm.addEventListener("submit", (event) => submitEquipmentReview(event, item)); loadEquipmentReviews(item); }
   openDialog(elements.detailDialog);
 }
 
@@ -495,6 +511,15 @@ function renderEquipmentReviews(item, reviews) {
   const list = elements.detailContent.querySelector("[data-review-list]");
   const reviewSection = list?.closest("[data-review-asset]");
   if (!list || reviewSection?.dataset.reviewAsset !== String(item.assetNo || item.id)) return;
+  const score = elements.detailContent.querySelector("[data-review-score]");
+  const stars = elements.detailContent.querySelector("[data-review-stars]");
+  const count = elements.detailContent.querySelector("[data-review-count]");
+  if (score && stars && count) {
+    const average = reviews.length ? reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) / reviews.length : 0;
+    score.textContent = reviews.length ? average.toFixed(1) : "—";
+    stars.textContent = reviews.length ? `${"★".repeat(Math.round(average))}${"☆".repeat(5 - Math.round(average))}` : "☆☆☆☆☆";
+    count.textContent = reviews.length ? `리뷰 ${reviews.length}개` : "첫 리뷰를 기다리고 있어요";
+  }
   list.innerHTML = reviews.length ? reviews.map((review) => {
     const url = safeReviewUrl(review.sample_url || review.sampleUrl);
     const isImage = url && /\.(avif|gif|jpe?g|png|webp)(\?.*)?$/i.test(url);
@@ -645,6 +670,7 @@ function openStudentCheck(next = "basket") {
   const intro = document.querySelector("#authIntro");
   const submit = form.querySelector("button[type=submit]");
   const isReturn = next === "return";
+  const isReviews = next === "reviews";
   const nameField = form.elements.requesterName.closest(".field");
   const emailField = form.elements.requesterEmail.closest(".field");
   const passwordField = form.elements.password.closest(".field");
@@ -653,8 +679,8 @@ function openStudentCheck(next = "basket") {
   emailField.hidden = loginMode;
   form.elements.requesterName.required = authMode === "signup";
   form.elements.requesterEmail.required = authMode === "signup";
-  title.textContent = authMode === "signup" ? "회원가입" : (isReturn ? t("returnStudentCheck") : t("rentalStudentCheck"));
-  intro.textContent = authMode === "signup" ? "이름·학번·학교 이메일·비밀번호를 등록해주세요." : "학번과 비밀번호로 로그인해주세요.";
+  title.textContent = authMode === "signup" ? "회원가입" : (isReviews ? "학생 리뷰 로그인" : isReturn ? t("returnStudentCheck") : t("rentalStudentCheck"));
+  intro.textContent = authMode === "signup" ? "이름·학번·학교 이메일·비밀번호를 등록해주세요." : isReviews ? "학생 로그인 후 장비별 별점과 후기를 볼 수 있어요." : "학번과 비밀번호로 로그인해주세요.";
   submit.textContent = authMode === "signup" ? "회원가입" : "로그인";
   const modeToggle = document.querySelector("#authModeToggle");
   if (modeToggle) modeToggle.textContent = authMode === "signup" ? "이미 가입하셨나요? 로그인" : "처음 이용하시나요? 회원가입";
@@ -698,7 +724,9 @@ function submitStudentCheck(event) {
   if (configuredOperatorLogin) {
     const profile = { name: operatorName, studentNumber: operatorStudentNumber, email: operatorEmail };
     writeStorage(studentProfileKey, profile);
-    renderRentals(); closeDialog(elements.authDialog); openOperatorDashboard(profile); return;
+    renderRentals(); closeDialog(elements.authDialog);
+    if (elements.authDialog.dataset.next === "reviews" && pendingReviewEquipmentId) { const reviewId = pendingReviewEquipmentId; pendingReviewEquipmentId = ""; openReviewsForItem(reviewId); return; }
+    openOperatorDashboard(profile); return;
   }
   const account = accounts.find((entry) => entry.studentNumber === studentNumber.value && entry.password === password);
   if (!account) { error.textContent = "학번 또는 비밀번호가 일치하지 않습니다. 처음 이용한다면 회원가입을 진행해주세요."; return; }
@@ -713,6 +741,11 @@ function submitStudentCheck(event) {
   } else if (elements.authDialog.dataset.next === "wish") {
     openWishDialog();
     showToast(`${profile.name}님 안녕하세요. 희망 장비를 신청해주세요.`);
+  } else if (elements.authDialog.dataset.next === "reviews" && pendingReviewEquipmentId) {
+    const reviewId = pendingReviewEquipmentId;
+    pendingReviewEquipmentId = "";
+    openReviewsForItem(reviewId);
+    showToast(`${profile.name}님, 장비 후기를 확인해보세요.`);
   } else {
     openEquipmentPicker();
     showToast(`${profile.name}님 안녕하세요. 대여할 장비를 선택해주세요.`);
@@ -1485,6 +1518,8 @@ elements.filters.addEventListener("click", (event) => {
 });
 
 elements.grid.addEventListener("click", (event) => {
+  const review = event.target.closest("[data-review-item]");
+  if (review) { event.preventDefault(); event.stopPropagation(); openReviewsForItem(review.dataset.reviewItem); return; }
   const button = event.target.closest("[data-detail-id]");
   const rentButton = event.target.closest("[data-rent-id]");
   if (rentButton) { if (!rentButton.disabled) openDetail(rentButton.dataset.rentId); return; }
@@ -1512,6 +1547,8 @@ document.querySelector("#heroReturnButton").addEventListener("click", () => { co
 elements.detailDialog.addEventListener("click", (event) => { if (event.target.closest(".close-detail")) closeDialog(elements.detailDialog); });
 elements.equipmentPickerDialog?.addEventListener("click", (event) => {
   if (event.target.closest(".close-equipment-picker")) closeDialog(elements.equipmentPickerDialog);
+  const review = event.target.closest("[data-review-item]");
+  if (review) { event.preventDefault(); event.stopPropagation(); closeDialog(elements.equipmentPickerDialog); openReviewsForItem(review.dataset.reviewItem); return; }
   const rent = event.target.closest("[data-picker-rent]");
   if (rent) { closeDialog(elements.equipmentPickerDialog); openDetail(rent.dataset.pickerRent); }
   const card = event.target.closest("[data-picker-detail]");
