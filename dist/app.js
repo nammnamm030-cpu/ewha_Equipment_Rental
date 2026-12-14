@@ -371,7 +371,7 @@ async function refreshRentalAvailability() {
     try {
       const result = await adapter.listRentalAvailability(toLocalIso(new Date()));
       if (!result.error && Array.isArray(result.data)) {
-        remoteSchedules = result.data.flatMap((request) => (request.rental_request_items || []).map((entry) => ({
+        remoteSchedules = result.data.flatMap((request) => (request.rental_request_items || []).filter((entry) => !entry.returned_at).map((entry) => ({
           equipmentId: entry.equipment_id,
           startDate: request.start_date,
           endDate: request.end_date,
@@ -616,7 +616,8 @@ function openDetail(id) {
   if (!cartSchedule) {
     const endLimit = toLocalIso(addDays(new Date(`${selectedStart}T00:00:00`), item.maxDays - 1));
     for (const date of datesBetween(selectedStart, endLimit)) {
-      if (countModelAvailability(modelItems, selectedStart, date) === 0 || date > max || datesBetween(selectedStart, date).some((entry) => holidayName(entry) || [0, 6].includes(new Date(`${entry}T00:00:00`).getDay()))) break;
+      if (date > max || countModelAvailability(modelItems, selectedStart, date) === 0) break;
+      if (isClosedDate(date)) continue;
       defaultEnd = date;
     }
   }
@@ -710,7 +711,8 @@ function openDetail(id) {
     if (date < min || date > max || [0, 6].includes(weekday) || holidayName(date)) return true;
     if (activeDateField === "startDate") return rangeUnavailable(date, date);
     const lastAllowedEnd = toLocalIso(addDays(new Date(`${startInput.value}T00:00:00`), item.maxDays - 1));
-    return date < startInput.value || date > lastAllowedEnd || rangeUnavailable(startInput.value, date) || datesBetween(startInput.value, date).some((entry) => [0, 6].includes(new Date(`${entry}T00:00:00`).getDay()) || holidayName(entry));
+    // 대여 기간 중간의 주말·휴일은 허용하고, 수령/반납일만 휴무일에서 막습니다.
+    return date < startInput.value || date > lastAllowedEnd || rangeUnavailable(startInput.value, date);
   };
   const renderDateCalendar = () => {
     const year = calendarMonth.getFullYear();
@@ -769,11 +771,11 @@ function openDetail(id) {
     if (!day || day.disabled) return;
     if (activeDateField === "startDate") {
       startInput.value = day.dataset.calendarDay;
-      if (endInput.value < startInput.value || rangeUnavailable(startInput.value, endInput.value) || datesBetween(startInput.value, endInput.value).some((entry) => holidayName(entry) || [0, 6].includes(new Date(`${entry}T00:00:00`).getDay()))) {
+      if (endInput.value < startInput.value || rangeUnavailable(startInput.value, endInput.value) || isClosedDate(endInput.value)) {
         endInput.value = startInput.value;
         const limit = toLocalIso(addDays(new Date(`${startInput.value}T00:00:00`), item.maxDays - 1));
         for (const date of datesBetween(startInput.value, limit)) {
-          if (date > max || rangeUnavailable(startInput.value, date) || datesBetween(startInput.value, date).some((entry) => holidayName(entry) || [0, 6].includes(new Date(`${entry}T00:00:00`).getDay()))) break;
+          if (date > max || isClosedDate(date) || rangeUnavailable(startInput.value, date)) break;
           endInput.value = date;
         }
       }
@@ -902,7 +904,7 @@ async function addToCart(event, item) {
     error.textContent = "오늘 이후의 올바른 대여 기간을 선택해주세요.";
     return;
   }
-  const closedDate = datesBetween(startDate, endDate).find(isClosedDate);
+  const closedDate = [startDate, endDate].find(isClosedDate);
   if (closedDate) {
     error.textContent = `${holidayName(closedDate) || "주말"}에는 수령·반납할 수 없어요. 다른 날짜를 선택해주세요.`;
     return;

@@ -30,7 +30,7 @@
     async listRentalAvailability(fromDate) {
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
       return this.client.from("rental_requests")
-        .select("start_date,end_date,status,request_type,rental_request_items(equipment_id)")
+        .select("start_date,end_date,status,request_type,rental_request_items(equipment_id,returned_at)")
         .eq("request_type", "대여")
         .in("status", ["신청", "승인", "수령 대기", "일부 수령", "대여 중", "반납 대기", "반납 확인 대기"])
         .gte("end_date", fromDate);
