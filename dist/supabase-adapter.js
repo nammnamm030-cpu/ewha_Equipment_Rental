@@ -35,6 +35,14 @@
       if (!this.isReady()) return { data: null, error: "연결을 준비하고 있습니다." };
       return this.client.from("equipment_wishes").insert({ equipment_name: payload.equipmentName, category: payload.category, reason: payload.reason, reference_url: payload.referenceUrl || null });
     },
+    async listEquipmentReviews(assetNo) {
+      if (!this.isReady()) return { data: null, error: "연결을 준비하고 있습니다." };
+      return this.client.from("equipment_reviews").select("id,asset_no,rating,reviewer_alias,review_text,sample_url,created_at").eq("asset_no", assetNo).order("created_at", { ascending: false }).limit(50);
+    },
+    async createEquipmentReview(payload) {
+      if (!this.isReady()) return { data: null, error: "연결을 준비하고 있습니다." };
+      return this.client.from("equipment_reviews").insert({ asset_no: payload.assetNo, rating: payload.rating, reviewer_alias: payload.alias || "익명", review_text: payload.review, sample_url: payload.sampleUrl || null });
+    },
     async createRentalRequest(payload) {
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
       var sessionResult = await this.client.auth.getSession();

@@ -24,9 +24,9 @@
           <span class="brand-copy"><strong>이화여자대학교 조형예술대학 장비대여</strong></span>
         </a>
         <nav class="desktop-nav" aria-label="주요 메뉴">
-          <a href="#equipment">장비 찾기</a>
-          <a href="#guide">이용 안내</a>
-          <a href="#my-rentals">나의 대여</a>
+          <button type="button" data-nav-modal="equipment">장비 찾기</button>
+          <button type="button" data-nav-modal="guide">이용 안내</button>
+          <button type="button" data-nav-modal="rentals">나의 대여</button>
           <button class="nav-request" type="button" data-open-wish>희망 장비</button>
         </nav>
         <div class="header-profile" id="headerProfile" hidden></div>
@@ -49,7 +49,7 @@
               <button class="primary-action" id="rentButton" type="button">대여하기 (로그인)</button>
               <button class="secondary-button hero-return" id="heroReturnButton" type="button">반납 신청하기</button>
               <button class="qr-hero-button" id="qrButton" type="button"><svg class="qr-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 18h2v3h-2zM18 14h3v2h-3z"/></svg> 장비 QR 스캔</button>
-              <a class="text-action" href="#guide">처음이신가요? <strong>이용 안내</strong></a>
+              <button class="text-action" type="button" data-nav-modal="guide">처음이신가요? <strong>이용 안내</strong></button>
             </div>
           </div>
           <div class="hero-watermark" aria-hidden="true"><img src="assets/ewha-logo.png" alt="" /></div>
@@ -65,7 +65,7 @@
         <div class="section-heading">
           <div>
             <p class="section-kicker">장비 목록</p>
-            <h2 id="equipmentTitle">오늘, 무엇을 빌려볼까요?</h2>
+            <h2 id="equipmentTitle">어떤 장비를 대여하시겠습니까?</h2>
             <p>장비 종류와 대여 가능 여부를 확인하세요.</p>
           </div>
           <p class="result-summary" id="resultSummary" aria-live="polite"></p>
@@ -105,11 +105,12 @@
           </div>
         </div>
         <ol class="steps-list">
-          <li><div><strong>장비 선택</strong><p>장비와 구성품을 확인합니다.</p></div></li>
-          <li><div><strong>대여 신청</strong><p>기간과 이용 목적을 입력합니다.</p></div></li>
-          <li><div><strong>승인 확인</strong><p>나의 대여에서 결과를 확인합니다.</p></div></li>
-          <li><div><strong>방문 수령</strong><p>학생증을 지참해 방문합니다.</p></div></li>
-          <li><div><strong>반납 신청</strong><p>구성품을 확인해 반납합니다.</p></div></li>
+          <li><div><strong>장비 선택</strong><p>필요한 장비와 구성품, 대여 가능 날짜를 확인합니다.</p></div></li>
+          <li><div><strong>대여 신청</strong><p>대여 기간과 이용 목적을 입력해 신청합니다.</p></div></li>
+          <li><div><strong>승인 확인</strong><p>나의 대여에서 운영자 승인 결과와 수령 가능 일정을 확인합니다.</p></div></li>
+          <li><div><strong>방문 수령</strong><p>학생증을 지참해 서양화과 사무실 302호로 방문합니다. 장비는 309호에서 수령합니다.</p></div></li>
+          <li><div><strong>장비 사용</strong><p>대여한 장비와 구성품을 안전하게 사용하고, 반납 전 빠진 물품이 없는지 확인합니다.</p></div></li>
+          <li><div><strong>반납 신청</strong><p>구성품을 확인한 뒤 반납 신청을 합니다. 구성품이 빠지거나 확인이 어려우면 반납 승인이 보류될 수 있습니다.</p></div></li>
         </ol>
       </section>
 
@@ -133,7 +134,7 @@
     <footer>
       <div class="footer-inner">
         <div><a class="brand footer-brand" href="#home"><img class="brand-logo" src="assets/ewha-logo.png" alt="이화여자대학교 로고" /><span class="brand-copy"><strong>이화여자대학교 조형예술대학 장비대여</strong></span></a><p>이화여자대학교 조형예술대학 장비대여 서비스</p></div>
-        <div class="footer-contact"><strong>문의 및 운영</strong><span>평일 09:00–17:00 · 점심 12:00–13:00</span><span>조형예술대학 A동 3층 302호 서양화과사 / 기자재 413호</span></div>
+        <div class="footer-contact"><strong>문의 및 운영</strong><span>평일 09:00–17:00 · 점심 12:00–13:00</span><span>조형예술대학 A동 3층 302호 서양화과사 / 장비 수령·반납 309호</span></div>
       </div>
       <p class="copyright">© 2026 이화여자대학교 조형예술대학 장비대여</p>
     </footer>
@@ -156,6 +157,15 @@
         </form>
         <section class="wish-board" aria-labelledby="wishBoardTitle"><h3 id="wishBoardTitle">학생들이 신청한 장비</h3><p>장비명·장비 종류·신청일만 공개됩니다. 이름과 연락처는 표시하지 않습니다.</p><div id="wishList" aria-live="polite"></div></section>
       </div>
+    </dialog>
+
+    <dialog class="nav-content-dialog" id="guideDialog" aria-labelledby="guideDialogTitle">
+      <div class="dialog-header"><div><p class="section-kicker">이용 안내</p><h2 id="guideDialogTitle">신청부터 반납까지</h2></div><button class="icon-button" type="button" data-close-nav aria-label="이용 안내 창 닫기">×</button></div>
+      <div class="nav-content-body" id="guideDialogBody"></div>
+    </dialog>
+    <dialog class="nav-content-dialog rentals-modal" id="rentalsDialog" aria-labelledby="rentalsDialogTitle">
+      <div class="dialog-header"><div><p class="section-kicker">신청 내역</p><h2 id="rentalsDialogTitle">나의 대여</h2></div><button class="icon-button" type="button" data-close-nav aria-label="나의 대여 창 닫기">×</button></div>
+      <div class="nav-content-body" id="rentalsDialogBody"></div>
     </dialog>
 
     <dialog class="equipment-picker-dialog" id="equipmentPickerDialog" aria-labelledby="equipmentPickerTitle">
