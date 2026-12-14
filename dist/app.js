@@ -2085,7 +2085,11 @@ function rentalRequestGroupKey(rental) {
 function renderRentals() {
   const profile = readStudentProfile();
   document.body.classList.toggle("student-authenticated", Boolean(profile));
-  document.querySelectorAll("#rentButton, #mobileRentButton").forEach((button) => { button.textContent = profile ? "대여하기" : "대여하기 (로그인)"; });
+  document.querySelectorAll("#rentButton, #mobileRentButton").forEach((button) => {
+    const label = button.querySelector("span");
+    if (label) label.textContent = profile ? "대여하기" : "대여하기 (로그인)";
+    else button.textContent = profile ? "대여하기" : "대여하기 (로그인)";
+  });
   if (elements.profileSummary) {
     elements.profileSummary.hidden = !profile;
     elements.profileSummary.innerHTML = profile ? `<strong>${escapeHtml(profile.name || "")}님 안녕하세요</strong><span>${escapeHtml(profile.studentNumber || "")}</span><small>${escapeHtml(profile.email || "")}</small>` : "";
