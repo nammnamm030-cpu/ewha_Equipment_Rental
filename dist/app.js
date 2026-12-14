@@ -1962,12 +1962,12 @@ function renderReturn(history = [], profile = {}, preselectedIds = []) {
   const equipmentOptions = entries.map((entry) => {
     const item = equipment.find((candidate) => candidate.id === entry.equipmentId);
     const matches = `${entry.name || ""} ${entry.assetNo || ""} ${item?.category || ""}`.toLocaleLowerCase("ko-KR");
-    return `<label class="return-item-option" data-return-search-text="${escapeHtml(matches)}"><input type="checkbox" name="equipmentIds" value="${escapeHtml(entry.equipmentId)}" data-return-item ${preselectedIds.includes(entry.equipmentId) ? "checked" : ""} /><img src="${escapeHtml(imageUrlForEquipment(item || entry))}" alt="" /><span><small>${escapeHtml(item?.category || "장비")}</small><strong>${escapeHtml(entry.name)}</strong><small>${escapeHtml(entry.assetNo || "식별번호 미등록")} · ${formatDate(entry.startDate)} ~ ${formatDate(entry.endDate)}</small></span><em>대여 중</em></label>`;
+    return `<label class="equipment-card return-picker-card" data-return-search-text="${escapeHtml(matches)}"><input type="checkbox" name="equipmentIds" value="${escapeHtml(entry.equipmentId)}" data-return-item ${preselectedIds.includes(entry.equipmentId) ? "checked" : ""} /><div class="card-visual" style="--visual-bg:${escapeHtml(item?.color || "#f3f6f3")}"><img class="equipment-photo" src="${escapeHtml(imageUrlForEquipment(item || entry))}" alt="${escapeHtml(entry.name)} 장비 사진" loading="lazy" /></div><div class="card-body"><span class="model-category">${escapeHtml(item?.category || "장비")}</span><h3>${escapeHtml(entry.name || item?.name || "장비")}</h3><p class="card-code">${escapeHtml(entry.assetNo || "식별번호 미등록")}</p><p class="return-card-date">반납 예정 ${formatDate(entry.endDate)}</p><span class="return-card-check-label">반납할 장비 선택</span></div></label>`;
   }).join("");
   elements.returnBody.innerHTML = `<div class="return-student-context"><strong>${escapeHtml(profile.name || "학생")}님의 반납 신청</strong><span>대여 중인 장비 ${history.length}개 · 반납할 장비를 선택하고 구성품을 확인해주세요.</span></div>
-    <div class="return-workspace-toolbar"><label class="return-search"><span class="sr-only">반납할 장비 검색</span><input type="search" id="returnEquipmentSearch" placeholder="장비명 또는 식별번호 검색" /></label><button class="secondary-button return-qr-button" type="button" data-return-qr><svg class="qr-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 18h2v3h-2zM18 14h3v2h-3z"/></svg>장비 QR 스캔</button></div>
+    <div class="picker-toolbar return-picker-toolbar"><label class="sr-only" for="returnEquipmentSearch">장비명 또는 식별번호 검색</label><input type="search" id="returnEquipmentSearch" placeholder="장비명 또는 식별번호 검색" /><button class="secondary-button picker-qr-button" type="button" data-return-qr><svg class="qr-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 18h2v3h-2zM18 14h3v2h-3z"/></svg>QR로 반납</button></div>
     ${history.length ? `<div class="return-history-note" role="status">반납 가능한 장비 ${history.length}개</div>` : `<div class="return-history-empty">현재 반납할 수 있는 본인 대여 장비가 없습니다.</div>`}<form id="returnForm" novalidate>
-    <div class="return-equipment return-multi-list"><div class="return-list-heading"><label class="return-list-label">반납할 장비 <span aria-hidden="true">*</span></label><label class="return-select-all"><input id="returnSelectAll" type="checkbox" /> 전체 선택</label></div><div class="return-item-grid">${equipmentOptions}</div><p class="return-no-search-results" hidden>검색 결과가 없습니다.</p></div>
+    <div class="return-equipment return-multi-list"><div class="return-list-heading"><label class="return-list-label">반납할 장비 <span aria-hidden="true">*</span></label><label class="return-select-all"><input id="returnSelectAll" type="checkbox" /> 전체 선택</label></div><div class="equipment-grid equipment-picker-grid return-picker-grid">${equipmentOptions}</div><p class="return-no-search-results" hidden>검색 결과가 없습니다.</p></div>
     <div id="returnComponents" class="component-checklist" aria-live="polite"></div>
     <div class="student-fields">
       <div class="field"><label for="returnerName">이름 <span aria-hidden="true">*</span></label><input id="returnerName" name="requesterName" type="text" autocomplete="name" value="${escapeHtml(profile.name || "")}" required /></div>
@@ -1976,7 +1976,6 @@ function renderReturn(history = [], profile = {}, preselectedIds = []) {
       <div class="field"><label for="returnerStudentNumber">학번 <span aria-hidden="true">*</span></label><input id="returnerStudentNumber" name="studentNumber" type="text" inputmode="text" pattern="[A-Za-z0-9]{4,20}" minlength="4" maxlength="20" value="${escapeHtml(profile.studentNumber || "")}" placeholder="영문·숫자 4~20자" required /></div>
     </div>
     <p class="form-error" id="returnError" role="alert"></p>
-    <button class="primary-button return-submit" type="submit" ${history.length ? "" : "disabled"}>반납 신청하기</button>
   </form>`;
   const form = elements.returnBody.querySelector("#returnForm");
   const renderComponents = () => {
@@ -1984,10 +1983,18 @@ function renderReturn(history = [], profile = {}, preselectedIds = []) {
     elements.returnBody.querySelector("#returnComponents").innerHTML = selected.length ? selected.map((item) => (item.components || []).length ? `<div class="return-component-group"><strong>${escapeHtml(item.name)} 구성품</strong>${item.components.map((component, index) => `<label><input type="checkbox" name="component-${item.id}-${index}" value="${escapeHtml(component)}" /> <span>${escapeHtml(component)}</span></label>`).join("")}</div>` : `<div class="return-component-group"><strong>${escapeHtml(item.name)}</strong><label><input type="checkbox" name="component-${item.id}-empty" /> 구성품 없음 확인</label></div>`).join("") : `<p class="return-components-hint">장비를 선택하면 구성품 확인 항목이 나타납니다.</p>`;
   };
   const selectAll = form.querySelector("#returnSelectAll");
+  const returnSubmitButton = elements.returnDialog.querySelector("#returnSubmitButton");
+  const updateReturnSubmitButton = () => {
+    const count = form.querySelectorAll("[data-return-item]:checked").length;
+    const countNode = elements.returnDialog.querySelector("#returnSelectedCount");
+    if (countNode) countNode.textContent = String(count);
+    if (returnSubmitButton) returnSubmitButton.disabled = count === 0;
+  };
   selectAll.checked = entries.length > 0 && entries.every((entry) => preselectedIds.includes(entry.equipmentId));
   if (preselectedIds.length) renderComponents();
-  selectAll?.addEventListener("change", () => { form.querySelectorAll("[data-return-item]").forEach((checkbox) => { checkbox.checked = selectAll.checked; }); renderComponents(); });
-  form.querySelectorAll("[data-return-item]").forEach((checkbox) => checkbox.addEventListener("change", () => { selectAll.checked = [...form.querySelectorAll("[data-return-item]")].every((item) => item.checked); renderComponents(); }));
+  updateReturnSubmitButton();
+  selectAll?.addEventListener("change", () => { form.querySelectorAll("[data-return-item]").forEach((checkbox) => { checkbox.checked = selectAll.checked; }); renderComponents(); updateReturnSubmitButton(); });
+  form.querySelectorAll("[data-return-item]").forEach((checkbox) => checkbox.addEventListener("change", () => { selectAll.checked = [...form.querySelectorAll("[data-return-item]")].every((item) => item.checked); renderComponents(); updateReturnSubmitButton(); }));
   form.querySelectorAll("[data-return-item]").forEach((checkbox) => checkbox.addEventListener("change", () => { returnSelectedIds = [...form.querySelectorAll("[data-return-item]:checked")].map((item) => item.value); }));
   elements.returnBody.querySelector("#returnEquipmentSearch")?.addEventListener("input", (event) => {
     const query = event.currentTarget.value.trim().toLocaleLowerCase("ko-KR");
@@ -2025,7 +2032,7 @@ async function submitReturn(event) {
     error.textContent = firstError ? firstError.message : (!selectedItems.length ? "반납할 장비를 하나 이상 선택해주세요." : "모든 구성품을 확인한 뒤 반납 신청해주세요.");
     return;
   }
-  const submitButton = form.querySelector(".return-submit");
+  const submitButton = elements.returnDialog.querySelector(".return-submit");
   submitButton.disabled = true;
   const adapter = window.BorrowbomSupabase;
   const sourceRequestId = returnHistory.find((entry) => selectedIds.includes(entry.equipmentId))?.requestId || null;
