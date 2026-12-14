@@ -496,7 +496,7 @@ function openDetail(id) {
         </section>` : ""}
       </div>
     </div>`;
-  elements.detailFooter.innerHTML = `<button class="primary-button detail-submit${cartSchedule ? " is-added" : ""}" type="submit" form="dateForm" ${canRequest ? "" : "disabled"}>${item.stock === 0 && item.category !== "카메라" ? t("unavailable") : item.stock === 0 ? "카메라 예약 신청" : "장바구니 추가하기"}</button>`;
+  elements.detailFooter.innerHTML = `<div class="detail-add-feedback" role="status" aria-live="polite" hidden></div><button class="primary-button detail-submit${cartSchedule ? " is-added" : ""}" type="submit" form="dateForm" ${canRequest ? "" : "disabled"}>${item.stock === 0 && item.category !== "카메라" ? t("unavailable") : item.stock === 0 ? "카메라 예약 신청" : "장바구니 추가하기"}</button>`;
   elements.detailFooter.hidden = false;
   elements.detailContent.scrollTop = 0;
   const form = elements.detailContent.querySelector("#dateForm");
@@ -632,8 +632,10 @@ function addToCart(event, item) {
   const addButton = form.querySelector(".detail-submit");
   addButton.textContent = item.stock === 0 && item.category === "카메라" ? "예약 일정이 담겼어요" : "장바구니에 담겼어요";
   addButton.classList.add("is-added");
+  const feedback = elements.detailFooter.querySelector(".detail-add-feedback");
+  if (feedback) { feedback.textContent = "장바구니에 추가되었습니다."; feedback.hidden = false; }
   if (elements.basketDialog.open) renderBasket();
-  showToast(`${item.name} 장비가 장바구니에 추가되었습니다.`);
+  showToast("장바구니에 추가되었습니다.");
 }
 
 function renderBasket() {
