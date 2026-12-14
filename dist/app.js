@@ -575,11 +575,12 @@ function closeDetailAndReturn() {
   closeDialog(elements.detailDialog);
 }
 
-async function openDetail(id) {
-  await equipmentInitialization;
-  if (!state.availabilityLoaded || Date.now() - state.availabilityFetchedAt > 5000) await refreshRentalAvailability();
+function openDetail(id) {
   const item = equipment.find((entry) => entry.id === id);
   if (!item) return;
+  const availabilityRefresh = (!state.availabilityLoaded || Date.now() - state.availabilityFetchedAt > 5000)
+    ? refreshRentalAvailability().catch((error) => { console.error("Rental availability refresh failed", error); return state.availabilitySchedules; })
+    : null;
   const display = equipmentDisplayFields(item);
   const modelItems = getModelItems(item);
   const modelItemIds = new Set(modelItems.map((entry) => entry.id));
@@ -629,18 +630,6 @@ async function openDetail(id) {
           </div>
           <div class="field model-unit-field"><label for="equipmentUnit">장비 선택</label><select id="equipmentUnit" name="equipmentUnit"><option value="auto" ${initialUnit === "auto" ? "selected" : ""}>가능한 장비 자동 배정</option>${modelItems.map((unit) => `<option value="${escapeHtml(unit.id)}" ${initialUnit === unit.id ? "selected" : ""}>${escapeHtml(unit.assetNo || unit.id)}${unit.id === initialUnit ? " · 선택됨" : ""}</option>`).join("")}</select><small>원하는 관리번호를 직접 선택하거나 자동 배정을 이용할 수 있습니다.</small></div>
           <div class="field model-quantity-field"><label for="equipmentQuantity">대여 수량</label><select id="equipmentQuantity" name="equipmentQuantity" ${initialUnit !== "auto" || availableInitial === 0 ? "disabled" : ""}>${Array.from({length: Math.max(1, availableInitial)}, (_, index) => `<option value="${index + 1}" ${index === 0 ? "selected" : ""}>${index + 1}대</option>`).join("")}</select><small class="quantity-availability">선택 기간 대여 가능 ${availableInitial}대</small></div>
-          <div class="detail-section">
-            <h3>대여 기간</h3>
-            <div class="date-fields">
-              <div class="field"><label for="startDateButton">대여일</label><button class="date-trigger" id="startDateButton" type="button" data-date-trigger="startDate" aria-expanded="false" aria-controls="dateCalendar">${formatDate(selectedStart)}</button><input id="startDate" name="startDate" type="hidden" value="${selectedStart}" required /></div>
-              <div class="field"><label for="endDateButton">반납일</label><button class="date-trigger" id="endDateButton" type="button" data-date-trigger="endDate" aria-expanded="false" aria-controls="dateCalendar">${formatDate(defaultEnd)}</button><input id="endDate" name="endDate" type="hidden" value="${defaultEnd}" required /></div>
-            </div>
-            <div class="date-calendar" id="dateCalendar" data-date-calendar hidden><div class="date-calendar-heading"><button type="button" data-calendar-shift="-1" aria-label="이전 달">‹</button><strong data-calendar-title aria-live="polite"></strong><button type="button" data-calendar-shift="1" aria-label="다음 달">›</button></div><div class="date-calendar-grid" data-calendar-grid></div><p class="date-calendar-legend"><span class="calendar-legend-booked">밑줄: 예약된 장비 있음</span><span class="calendar-legend-full">회색: 전체 예약 마감</span><span class="calendar-legend-holiday">빨강: 휴일</span></p>${scheduleMarkup}</div>
-            <p class="date-availability-note">밑줄은 일부 또는 전체 장비가 예약된 날짜예요. 전체 마감일은 선택할 수 없고, 일부 예약일은 남은 관리번호를 선택할 수 있어요.</p>
-            <p class="holiday-note">주말 및 지정 휴무일에는 수령·반납이 불가능합니다.</p>
-            ${holidayAdminButton}
-            <p class="form-error" id="dateError" role="alert"></p>
-          </div>
         </form>
         <div class="detail-facts">
           <div class="fact"><span>최대 대여</span><strong>${item.maxDays}일</strong></div>
@@ -795,6 +784,9 @@ async function openDetail(id) {
   const reviewForm = elements.detailContent.querySelector("[data-review-form]");
   if (reviewForm) { reviewForm.addEventListener("submit", (event) => submitEquipmentReview(event, item)); loadEquipmentReviews(item); }
   openDialog(elements.detailDialog);
+  if (availabilityRefresh) availabilityRefresh.then(() => {
+    if (form.isConnected) form.dispatchEvent(new Event("refresh-availability-calendar"));
+  });
 }
 
 function safeReviewUrl(value) {
