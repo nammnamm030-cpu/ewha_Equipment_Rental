@@ -234,8 +234,8 @@ function applyLanguage() {
   document.documentElement.lang = state.language === "en" ? "en" : "ko";
   const map = {
     ".site-header .brand-copy strong": t("brandShort"), ".desktop-nav a:nth-child(1)": t("equipment"), ".desktop-nav a:nth-child(2)": t("guide"), ".desktop-nav a:nth-child(3)": t("rentals"),
-    "#basketButton span:nth-of-type(1)": t("basket"), "#returnButton": t("return"), "#rentButton": t("rent"), "#heroReturnButton": t("return"), "#heroDescription": "장비를 선택하고 대여 일정을 신청하세요.",
-    "#searchInput": t("search"), ".availability-label": t("available"), "#resetFilters": t("reset"), "#equipmentTitle": state.language === "en" ? "Which equipment would you like to rent?" : "어떤 장비를 대여하시겠습니까?",
+    "#basketButton span:nth-of-type(1)": t("basket"), "#returnButton": t("return"), "#rentButton": t("rent"), "#heroReturnButton": t("return"),
+    "#searchInput": t("search"), ".availability-label": t("available"), "#resetFilters": t("reset"), "#equipmentTitle": state.language === "en" ? "Equipment list" : "장비 목록",
     "#rentalsTitle": t("rentals"), "#basketTitle": t("basket"), "#returnTitle": t("return"), "#languageToggle": state.language === "ko" ? "EN" : "한글"
   };
   Object.entries(map).forEach(([selector, value]) => { document.querySelectorAll(selector).forEach((node) => { if (node.tagName === "INPUT") node.placeholder = value; else node.textContent = value; }); });
@@ -369,10 +369,10 @@ function renderEquipment() {
       <div class="card-body">
         <span class="card-code">${escapeHtml(item.assetNo || "")}</span>
         <h3>${item.name}</h3>
+        <div class="card-review-row"><button class="review-card-action" type="button" data-review-item="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.name)} 학생 후기 보기"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg><span class="sr-only">후기</span></button></div>
         <p>${item.description}</p>
         <div class="card-meta">
           <span>${item.location}</span>
-          <button class="review-card-action" type="button" data-review-item="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.name)} 학생 후기 보기"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg><span>후기</span></button>
           <button class="detail-button" type="button" data-detail-id="${item.id}" aria-label="${item.name} ${t("detail")}">${t("detail")}</button>
         </div>
         <button class="card-rent-button" type="button" data-rent-id="${item.id}" ${(item.stock === 0 && item.category !== "카메라") ? "disabled aria-disabled=\"true\"" : ""}>${item.stock === 0 && item.category === "카메라" ? "예약 신청" : item.stock === 0 ? t("unavailable") : t("rent")}</button>

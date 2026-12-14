@@ -75,6 +75,7 @@
   .section-heading { align-items: end; gap: 24px; margin-bottom: 28px; }
   .section-kicker, .section-kicker.light { margin-bottom: 8px; color: var(--navy-900); font-size: 13px; font-weight: 600; letter-spacing: .02em; }
   .section-heading h2, .guide-section h2 { margin: 0; font-size: 29px; font-weight: 650; line-height: 1.3; letter-spacing: -.045em; }
+  .equipment-section .section-heading h2, .guide-section h2 { font-size: 34px; font-weight: 750; }
   .section-heading p:not(.section-kicker) { font-size: 15px; color: var(--muted); margin: 8px 0 0; }
   .result-summary { white-space: nowrap; font-size: 14px !important; }
   .search-panel { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: center; padding: 0; margin-bottom: 20px; border: 0; box-shadow: none; background: transparent; }
@@ -97,6 +98,11 @@
   .card-body { display: flex; flex: 1; flex-direction: column; padding: 18px; }
   .card-code { margin: 0 0 6px; color: #00462a; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 14px; font-weight: 650; letter-spacing: .02em; }
   .card-body h3 { min-height: 48px; margin: 0 0 14px; font-size: 16px; font-weight: 600; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+  .card-review-row { display: flex; justify-content: flex-end; align-items: center; min-height: 22px; margin: -11px 0 5px; }
+  .equipment-section .card-meta .review-card-action { display: none !important; }
+  .equipment-section .card-review-row .review-card-action { width: 24px; height: 24px; min-height: 24px; padding: 2px; border: 0; border-radius: 0; background: transparent; color: #315c40; }
+  .equipment-section .card-review-row .review-card-action svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+  .equipment-section .card-review-row .review-card-action:hover { background: transparent; color: #00462a; }
   .card-body > p { display: none; }
   .card-meta { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding: 12px 0; border-top: 1px solid #edf0ed; font-size: 13px; color: var(--muted); }
   .card-meta span { font-size: 13px; color: var(--muted); }.card-meta span::before { display: none; }
@@ -220,8 +226,10 @@
   .nav-content-dialog { width: min(900px, calc(100% - 32px)); overflow: auto; }
   .nav-content-body { padding: 0 28px 28px; }
   .nav-content-body .guide-section, .nav-content-body .rentals-section { display: block; width: 100%; margin: 0; padding: 12px 0; border: 0; }
+  .nav-content-body .guide-section .guide-intro h2 { display: none; }
   .nav-content-body .rentals-heading > a { display: none; }
   .nav-content-body .steps-list { grid-template-columns: 1fr 1fr; }
+  #guideDialogTitle { font-size: 28px; font-weight: 750; }
   .nav-content-body .rental-list { max-height: min(62dvh, 620px); overflow: auto; }
   .nav-content-body .rental-item { grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr) auto; }
   .text-action { padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
@@ -306,7 +314,7 @@
     .qr-hero-button { order: 3; min-height: 42px; padding: 0 8px; font-size: 14px; width: auto; margin-top: 4px; }
     .hero-actions .text-action { order: 4; margin: 0 0 0 auto; width: auto; font-size: 12px; }
     .trust-bar { grid-template-columns: 1fr 1fr; }.trust-bar div, .trust-bar div:not(:first-child) { padding: 14px 12px; }.trust-bar div:first-child { display: none; }.trust-bar div:nth-child(2) { padding-left: 0; border-left: 0; }.trust-bar strong { font-size: 15px; }.trust-bar span { font-size: 11px; }
-    .equipment-section, .rentals-section { padding-top: 36px; padding-bottom: 40px; }.section-heading { display: block; margin-bottom: 20px; }.section-heading h2, .guide-section h2 { font-size: 24px; }.section-heading p:not(.section-kicker) { font-size: 14px; }.section-kicker { font-size: 12px; }.result-summary { margin-top: 12px !important; font-size: 13px !important; }
+    .equipment-section, .rentals-section { padding-top: 36px; padding-bottom: 40px; }.section-heading { display: block; margin-bottom: 20px; }.section-heading h2, .guide-section h2 { font-size: 24px; }.equipment-section .section-heading h2, .guide-section h2 { font-size: 28px; font-weight: 750; }.section-heading p:not(.section-kicker) { font-size: 14px; }.section-kicker { font-size: 12px; }.result-summary { margin-top: 12px !important; font-size: 13px !important; }
     .search-panel { grid-template-columns: 1fr; align-items: stretch; gap: 12px; margin-bottom: 14px; }.search-box { width: 100%; max-width: none; }.search-box input { height: 46px; font-size: 16px; }.availability-toggle { min-height: 32px; font-size: 13px; padding: 0; }
     .category-filters, .picker-category-filters { gap: 6px; margin-bottom: 18px; }.filter-button { min-height: 38px; padding: 0 13px; font-size: 13px; }
     .equipment-section > .equipment-grid { gap: 12px; margin: 0 -20px; padding: 0 20px 16px; scroll-padding-left: 20px; }.equipment-card { flex-basis: 72vw; }.card-visual { height: 190px; flex-basis: 190px; }.card-body { padding: 16px; }.card-code { font-size: 14px; }.card-body h3 { font-size: 16px; min-height: 48px; }
