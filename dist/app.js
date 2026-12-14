@@ -111,6 +111,9 @@ const state = {
   availableOnly: false,
   cart: readStorage(storageKeys.cart, []),
   applications: readStorage(storageKeys.applications, []),
+  availabilitySchedules: [],
+  availabilityLoaded: false,
+  availabilityFetchedAt: 0,
   language: localStorage.getItem(languageKey) === "en" ? "en" : "ko",
   theme: localStorage.getItem(themeKey) === "dark" ? "dark" : "light",
   operatorWishes: null,
@@ -124,6 +127,7 @@ let pendingApplicationForm = null;
 let pendingExtensionRental = null;
 let pendingReviewEquipmentId = "";
 let detailReturnTarget = "";
+let studentRentalSyncTimer = null;
 let authMode = "login";
 let qrAutoAdd = false;
 let qrDecodeBusy = false;
@@ -337,6 +341,7 @@ async function initializeSupabaseEquipment() {
       return;
     }
     equipment = result.data.map(normalizeRemoteEquipment);
+    await refreshRentalAvailability();
     categories = ["전체", ...new Set(equipment.map((item) => item.category))];
     state.category = "전체";
     renderFilters();
@@ -345,6 +350,37 @@ async function initializeSupabaseEquipment() {
   } catch (_) {
     showToast("Supabase 연결을 준비하지 못해 목업 데이터를 표시합니다.");
   }
+}
+
+async function refreshRentalAvailability() {
+  const adapter = window.BorrowbomSupabase;
+  let remoteSchedules = [];
+  if (adapter?.isReady()) {
+    try {
+      const result = await adapter.listRentalAvailability(toLocalIso(new Date()));
+      if (!result.error && Array.isArray(result.data)) {
+        remoteSchedules = result.data.flatMap((request) => (request.rental_request_items || []).map((entry) => ({
+          equipmentId: entry.equipment_id,
+          startDate: request.start_date,
+          endDate: request.end_date,
+          status: request.status
+        })));
+      }
+    } catch (_) { /* Local schedules remain available as a fallback. */ }
+  }
+  const localSchedules = readStorage(storageKeys.applications, state.applications)
+    .filter((request) => (request.requestType || "대여") === "대여" && ["applied", "신청", "approved", "승인", "renting", "대여 중"].includes(request.status))
+    .map((request) => ({ equipmentId: request.equipmentId, startDate: request.startDate, endDate: request.endDate, status: request.status }));
+  state.availabilitySchedules = [...remoteSchedules, ...localSchedules];
+  state.availabilityLoaded = true;
+  state.availabilityFetchedAt = Date.now();
+  return state.availabilitySchedules;
+}
+
+function dateRangeHasRentalConflict(equipmentId, startDate, endDate) {
+  return state.availabilitySchedules.some((rental) => rental.equipmentId === equipmentId
+    && ["applied", "신청", "approved", "승인", "renting", "대여 중"].includes(rental.status)
+    && rental.startDate <= endDate && rental.endDate >= startDate);
 }
 
 function renderFilters() {
@@ -446,7 +482,9 @@ function closeDetailAndReturn() {
   closeDialog(elements.detailDialog);
 }
 
-function openDetail(id) {
+async function openDetail(id) {
+  await equipmentInitialization;
+  if (!state.availabilityLoaded || Date.now() - state.availabilityFetchedAt > 5000) await refreshRentalAvailability();
   const item = equipment.find((entry) => entry.id === id);
   if (!item) return;
   const canViewReviews = Boolean(readStudentProfile());
@@ -454,8 +492,19 @@ function openDetail(id) {
   const min = toLocalIso(today);
   const max = toLocalIso(addDays(today, 13));
   const cartSchedule = state.cart.find((entry) => entry.equipmentId === item.id);
-  const selectedStart = cartSchedule?.startDate || min;
-  const defaultEnd = cartSchedule?.endDate || toLocalIso(addDays(today, Math.min(1, item.maxDays - 1)));
+  let selectedStart = cartSchedule?.startDate || min;
+  if (!cartSchedule) {
+    while (selectedStart <= max && (dateRangeHasRentalConflict(item.id, selectedStart, selectedStart) || holidayName(selectedStart))) selectedStart = toLocalIso(addDays(new Date(`${selectedStart}T00:00:00`), 1));
+    if (selectedStart > max) selectedStart = min;
+  }
+  let defaultEnd = cartSchedule?.endDate || selectedStart;
+  if (!cartSchedule) {
+    const endLimit = toLocalIso(addDays(new Date(`${selectedStart}T00:00:00`), item.maxDays - 1));
+    for (const date of datesBetween(selectedStart, endLimit)) {
+      if (date > max || dateRangeHasRentalConflict(item.id, selectedStart, date) || datesBetween(selectedStart, date).some(holidayName)) break;
+      defaultEnd = date;
+    }
+  }
   const canRequest = item.stock > 0 || item.category === "카메라";
   elements.detailContent.innerHTML = `
     <div class="detail-layout">
@@ -470,9 +519,11 @@ function openDetail(id) {
           <div class="detail-section">
             <h3>대여 기간</h3>
             <div class="date-fields">
-              <div class="field"><label for="startDate">대여일</label><input id="startDate" name="startDate" type="date" value="${selectedStart}" min="${min}" max="${max}" required /></div>
-              <div class="field"><label for="endDate">반납일</label><input id="endDate" name="endDate" type="date" value="${defaultEnd}" min="${min}" max="${max}" required /></div>
+              <div class="field"><label for="startDateButton">대여일</label><button class="date-trigger" id="startDateButton" type="button" data-date-trigger="startDate" aria-expanded="false" aria-controls="dateCalendar">${formatDate(selectedStart)}</button><input id="startDate" name="startDate" type="hidden" value="${selectedStart}" required /></div>
+              <div class="field"><label for="endDateButton">반납일</label><button class="date-trigger" id="endDateButton" type="button" data-date-trigger="endDate" aria-expanded="false" aria-controls="dateCalendar">${formatDate(defaultEnd)}</button><input id="endDate" name="endDate" type="hidden" value="${defaultEnd}" required /></div>
             </div>
+            <div class="date-calendar" id="dateCalendar" data-date-calendar hidden><div class="date-calendar-heading"><button type="button" data-calendar-shift="-1" aria-label="이전 달">‹</button><strong data-calendar-title aria-live="polite"></strong><button type="button" data-calendar-shift="1" aria-label="다음 달">›</button></div><div class="date-calendar-grid" data-calendar-grid></div><p class="date-calendar-legend"><span class="calendar-legend-booked">밑줄: 이미 대여된 날짜</span><span class="calendar-legend-holiday">빨강: 휴일</span></p></div>
+            <p class="date-availability-note">이미 대여된 날짜에는 밑줄이 표시되고 선택할 수 없어요.</p>
             <p class="holiday-note">공휴일은 대여할 수 없어요. <span class="holiday-list">${Object.entries(getHolidayMap()).filter(([date]) => date >= min && date <= max).map(([date, name]) => `${date} ${name}`).join(" · ") || "등록된 공휴일 없음"}</span></p>
             <button class="holiday-admin-button" type="button">관리자 휴일 설정</button>
             <p class="form-error" id="dateError" role="alert"></p>
@@ -511,19 +562,87 @@ function openDetail(id) {
   const form = elements.detailContent.querySelector("#dateForm");
   const startInput = form.elements.startDate;
   const endInput = form.elements.endDate;
-  const markHoliday = (input) => {
-    const holiday = holidayName(input.value);
-    input.classList.toggle("holiday-date", Boolean(holiday));
-    input.setAttribute("aria-label", holiday ? `${input.name === "startDate" ? "대여일" : "반납일"} ${holiday}` : (input.name === "startDate" ? "대여일" : "반납일"));
+  const calendar = form.querySelector("[data-date-calendar]");
+  const calendarGrid = calendar.querySelector("[data-calendar-grid]");
+  const calendarTitle = calendar.querySelector("[data-calendar-title]");
+  let activeDateField = "startDate";
+  let calendarMonth = new Date(`${selectedStart}T00:00:00`);
+  const updateDateLabels = () => {
+    form.querySelector("#startDateButton").textContent = formatDate(startInput.value);
+    form.querySelector("#endDateButton").textContent = formatDate(endInput.value);
   };
-  markHoliday(startInput); markHoliday(endInput);
-  startInput.addEventListener("change", () => {
-    endInput.min = startInput.value || min;
-    endInput.max = startInput.value ? toLocalIso(addDays(new Date(`${startInput.value}T00:00:00`), 13)) : max;
-    if (endInput.value < startInput.value) endInput.value = startInput.value;
-    markHoliday(startInput); markHoliday(endInput);
+  const dateIsUnavailable = (date) => {
+    if (date < min || date > max || holidayName(date)) return true;
+    if (activeDateField === "startDate") return dateRangeHasRentalConflict(item.id, date, date);
+    const lastAllowedEnd = toLocalIso(addDays(new Date(`${startInput.value}T00:00:00`), item.maxDays - 1));
+    return date < startInput.value || date > lastAllowedEnd || dateRangeHasRentalConflict(item.id, startInput.value, date) || datesBetween(startInput.value, date).some(holidayName);
+  };
+  const renderDateCalendar = () => {
+    const year = calendarMonth.getFullYear();
+    const month = calendarMonth.getMonth();
+    calendarTitle.textContent = new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long" }).format(calendarMonth);
+    const monthStart = new Date(year, month, 1);
+    const monthDays = new Date(year, month + 1, 0).getDate();
+    const cells = Array.from({ length: monthStart.getDay() }, () => '<span class="calendar-empty" aria-hidden="true"></span>');
+    for (let day = 1; day <= monthDays; day += 1) {
+      const date = toLocalIso(new Date(year, month, day));
+      const holiday = holidayName(date);
+      const booked = dateRangeHasRentalConflict(item.id, date, date);
+      const selected = date === startInput.value || date === endInput.value;
+      const inRange = date > startInput.value && date < endInput.value;
+      const disabled = dateIsUnavailable(date);
+      const label = `${date}${holiday ? ` · ${holiday}` : booked ? " · 대여 중" : ""}`;
+      cells.push(`<button type="button" class="calendar-day${holiday ? " is-holiday" : ""}${booked ? " is-booked" : ""}${selected ? " is-selected" : ""}${inRange ? " is-in-range" : ""}" data-calendar-day="${date}" aria-label="${label}" ${disabled ? "disabled" : ""}>${day}</button>`);
+    }
+    calendarGrid.innerHTML = `<span class="calendar-weekday">일</span><span class="calendar-weekday">월</span><span class="calendar-weekday">화</span><span class="calendar-weekday">수</span><span class="calendar-weekday">목</span><span class="calendar-weekday">금</span><span class="calendar-weekday">토</span>${cells.join("")}`;
+    const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
+    const minMonth = min.slice(0, 7);
+    const maxMonth = max.slice(0, 7);
+    calendar.querySelector('[data-calendar-shift="-1"]').disabled = monthKey <= minMonth;
+    calendar.querySelector('[data-calendar-shift="1"]').disabled = monthKey >= maxMonth;
+  };
+  const openCalendarFor = (fieldName) => {
+    activeDateField = fieldName;
+    const value = fieldName === "startDate" ? startInput.value : endInput.value;
+    calendarMonth = new Date(`${(value || min).slice(0, 7)}-01T00:00:00`);
+    calendar.hidden = false;
+    form.querySelectorAll("[data-date-trigger]").forEach((button) => button.setAttribute("aria-expanded", String(button.dataset.dateTrigger === fieldName)));
+    renderDateCalendar();
+  };
+  form.querySelectorAll("[data-date-trigger]").forEach((button) => button.addEventListener("click", () => {
+    const sameFieldOpen = !calendar.hidden && activeDateField === button.dataset.dateTrigger;
+    if (sameFieldOpen) {
+      calendar.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+    } else openCalendarFor(button.dataset.dateTrigger);
+  }));
+  calendar.addEventListener("click", (event) => {
+    const shift = event.target.closest("[data-calendar-shift]");
+    if (shift && !shift.disabled) {
+      calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + Number(shift.dataset.calendarShift), 1);
+      renderDateCalendar();
+      return;
+    }
+    const day = event.target.closest("[data-calendar-day]");
+    if (!day || day.disabled) return;
+    if (activeDateField === "startDate") {
+      startInput.value = day.dataset.calendarDay;
+      if (endInput.value < startInput.value || dateRangeHasRentalConflict(item.id, startInput.value, endInput.value) || datesBetween(startInput.value, endInput.value).some(holidayName)) {
+        endInput.value = startInput.value;
+        const limit = toLocalIso(addDays(new Date(`${startInput.value}T00:00:00`), item.maxDays - 1));
+        for (const date of datesBetween(startInput.value, limit)) {
+          if (date > max || dateRangeHasRentalConflict(item.id, startInput.value, date) || datesBetween(startInput.value, date).some(holidayName)) break;
+          endInput.value = date;
+        }
+      }
+    } else endInput.value = day.dataset.calendarDay;
+    updateDateLabels();
+    form.querySelector("#dateError").textContent = "";
+    calendar.hidden = true;
+    form.querySelectorAll("[data-date-trigger]").forEach((button) => button.setAttribute("aria-expanded", "false"));
   });
-  endInput.addEventListener("change", () => markHoliday(endInput));
+  form.addEventListener("refresh-availability-calendar", () => { if (!calendar.hidden) renderDateCalendar(); });
+  updateDateLabels();
   form.querySelector(".holiday-admin-button").addEventListener("click", () => {
     const date = window.prompt("지정할 휴일 날짜를 입력하세요 (YYYY-MM-DD)");
     if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(date || ""))) return;
@@ -532,7 +651,7 @@ function openDetail(id) {
     custom[date] = name.trim() || "학교 지정 휴일";
     writeStorage(storageKeys.holidays, custom);
     showToast(`${date} ${custom[date]} 휴일을 저장했어요.`);
-    openDetail(item.id);
+    renderDateCalendar();
   });
   form.addEventListener("submit", (event) => addToCart(event, item));
   const reviewForm = elements.detailContent.querySelector("[data-review-form]");
@@ -606,7 +725,7 @@ async function submitEquipmentReview(event, item) {
   if (currentForm) currentForm.querySelector("button[type=submit]").disabled = false;
 }
 
-function addToCart(event, item) {
+async function addToCart(event, item) {
   event.preventDefault();
   const form = event.currentTarget;
   const startDate = form.elements.startDate.value;
@@ -615,6 +734,14 @@ function addToCart(event, item) {
   const today = toLocalIso(new Date());
   if (!startDate || !endDate) {
     error.textContent = "대여일과 반납일을 모두 선택해주세요.";
+    return;
+  }
+  await refreshRentalAvailability();
+  form.dispatchEvent(new Event("refresh-availability-calendar"));
+  if (dateRangeHasRentalConflict(item.id, startDate, endDate)) {
+    const message = "해당 장비는 대여 중으로 대여가 불가합니다.";
+    error.textContent = message;
+    showToast(message, { centered: true });
     return;
   }
   if (startDate < today || endDate < startDate) {
@@ -999,6 +1126,50 @@ async function refreshOperatorApplications(profile) {
   if (document.body.contains(elements.operatorDialog)) renderOperatorDashboard(profile);
 }
 
+async function refreshStudentRentalApplications(profile) {
+  const adapter = window.BorrowbomSupabase;
+  if (!profile || !adapter?.isReady()) return false;
+  const result = await adapter.listStudentRentalRequests(profile);
+  if (result.error || !Array.isArray(result.data) || !result.data.length) return false;
+  const newlyApproved = new Set();
+  result.data.forEach((request) => {
+    (request.rental_request_items || []).forEach((item) => {
+      const linkedItem = equipment.find((entry) => entry.id === item.equipment_id);
+      const status = { "신청": "applied", "승인": "approved", "거절": "rejected", "반납 완료": "returned", "대여 중": "renting", "취소": "cancelled" }[request.status] || request.status || "applied";
+      const remoteRental = {
+        id: `REMOTE-${request.id}-${item.equipment_id}`,
+        remoteRequestId: request.id,
+        equipmentId: item.equipment_id,
+        assetNo: item.asset_no_snapshot,
+        name: item.equipment_name_snapshot,
+        category: linkedItem?.category || "",
+        symbol: linkedItem ? symbolForCategory(linkedItem.category) : "",
+        color: linkedItem?.color || "#e8f1ec",
+        requesterName: request.requester_name,
+        requesterPhone: request.requester_phone,
+        requesterEmail: request.requester_email,
+        studentNumber: request.student_number,
+        purpose: request.purpose,
+        startDate: request.start_date,
+        endDate: request.end_date,
+        location: linkedItem?.location || "309호",
+        status,
+        requestType: request.request_type || "대여",
+        createdAt: request.created_at
+      };
+      const existing = state.applications.find((entry) => entry.remoteRequestId === request.id && entry.equipmentId === item.equipment_id);
+      if (existing) {
+        if (existing.status !== "approved" && status === "approved") newlyApproved.add(request.id);
+        Object.assign(existing, remoteRental);
+      }
+      else state.applications.unshift(remoteRental);
+    });
+  });
+  writeStorage(storageKeys.applications, state.applications);
+  if (newlyApproved.size) showToast(newlyApproved.size === 1 ? "운영자가 대여 신청을 승인했어요." : `대여 신청 ${newlyApproved.size}건이 승인되었어요.`, { centered: true });
+  return true;
+}
+
 function renderOperatorDashboard(profile) {
   const applications = state.applications;
   const categoryOptions = ["카메라", "빔프로젝터", "TV 모니터", "디빅스", "브라켓", "HDMI 선"].map((category) => `<option value="${category}">${category}</option>`).join("");
@@ -1085,9 +1256,13 @@ function renderOperatorDashboard(profile) {
     const application = state.applications.find((entry) => entry.id === applicationId);
     if (!application) return;
     const adapter = window.BorrowbomSupabase;
-    if (adapter && adapter.isReady() && application.remoteRequestId) await adapter.updateRentalRequestStatus(application.remoteRequestId, nextStatus === "approved" ? "승인" : "거절");
+    if (adapter && adapter.isReady() && application.remoteRequestId) {
+      const result = await adapter.updateRentalRequestStatus(application.remoteRequestId, nextStatus === "approved" ? "승인" : "거절");
+      if (result.error) { showToast("승인 상태를 저장하지 못했어요. 권한과 연결을 확인해주세요.", { centered: true }); return; }
+    }
     application.status = nextStatus;
     writeStorage(storageKeys.applications, state.applications);
+    void refreshRentalAvailability();
     renderRentals();
     if (!silent) { renderOperatorDashboard(profile); showToast(nextStatus === "approved" ? "대여 신청을 승인했습니다." : "대여 신청을 거절했습니다."); }
   };
@@ -1537,7 +1712,30 @@ function copySectionIntoModal(sectionSelector, target) {
   const clone = section.cloneNode(true);
   clone.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
   clone.removeAttribute("id");
+  const scrollTop = target.scrollTop;
   target.replaceChildren(clone);
+  target.scrollTop = scrollTop;
+}
+
+function startStudentRentalRefresh(profile) {
+  if (!profile) return;
+  window.clearInterval(studentRentalSyncTimer);
+  let syncing = false;
+  const sync = async () => {
+    if (syncing || !document.querySelector("#rentalsDialog")?.open || document.hidden) return;
+    const current = readStudentProfile();
+    if (!current || current.email !== profile.email || current.studentNumber !== profile.studentNumber) return;
+    syncing = true;
+    try {
+      if (await refreshStudentRentalApplications(profile)) {
+        renderRentals();
+        copySectionIntoModal("#my-rentals", document.querySelector("#rentalsDialogBody"));
+      }
+    } catch (_) { /* Keep the last displayed rental status during brief network errors. */ }
+    finally { syncing = false; }
+  };
+  void sync();
+  studentRentalSyncTimer = window.setInterval(sync, 5000);
 }
 
 function openNavigationModal(name) {
@@ -1551,6 +1749,7 @@ function openNavigationModal(name) {
     renderRentals();
     copySectionIntoModal("#my-rentals", document.querySelector("#rentalsDialogBody"));
     openDialog(document.querySelector("#rentalsDialog"));
+    startStudentRentalRefresh(readStudentProfile());
   }
 }
 
@@ -1766,6 +1965,7 @@ document.querySelector("#qrPhotoInput").addEventListener("change", scanQrPhoto);
 document.querySelectorAll("[data-open-wish]").forEach((button) => button.addEventListener("click", openWishDialog));
 document.querySelectorAll("[data-nav-modal]").forEach((button) => button.addEventListener("click", () => openNavigationModal(button.dataset.navModal)));
 document.querySelectorAll("[data-close-nav]").forEach((button) => button.addEventListener("click", () => closeDialog(button.closest("dialog"))));
+document.querySelector("#rentalsDialog")?.addEventListener("close", () => window.clearInterval(studentRentalSyncTimer));
 document.querySelector("#rentalsDialogBody")?.addEventListener("click", async (event) => {
   const extension = event.target.closest("[data-extension-rental]");
   const print = event.target.closest("[data-print-rental]");
