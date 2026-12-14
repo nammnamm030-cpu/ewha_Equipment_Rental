@@ -247,11 +247,16 @@ function applyLanguage() {
   document.documentElement.lang = state.language === "en" ? "en" : "ko";
   const map = {
     ".site-header .brand-copy strong": t("brandShort"), ".desktop-nav a:nth-child(1)": t("equipment"), ".desktop-nav a:nth-child(2)": t("guide"), ".desktop-nav a:nth-child(3)": t("rentals"),
-    "#basketButton span:nth-of-type(1)": t("basket"), "#returnButton": t("return"), "#rentButton": t("rent"), "#heroReturnButton": t("return"),
+    "#basketButton span:nth-of-type(1)": t("basket"), "#returnButton": t("return"), "#rentButton .quick-menu-desktop-label": t("rent"), "#heroReturnButton .quick-menu-desktop-label": t("return"),
     "#searchInput": t("search"), "#resetFilters": t("reset"), "#equipmentTitle": state.language === "en" ? "Equipment list" : "장비 목록",
     "#rentalsTitle": t("rentals"), "#basketTitle": t("basket"), "#returnTitle": t("return"), "#languageToggle": state.language === "ko" ? "EN" : "한글"
   };
   Object.entries(map).forEach(([selector, value]) => { document.querySelectorAll(selector).forEach((node) => { if (node.tagName === "INPUT") node.placeholder = value; else node.textContent = value; }); });
+  document.querySelector("#rentButton .quick-menu-mobile-label")?.replaceChildren(state.language === "en" ? "Rent" : "대여하기");
+  document.querySelector("#heroReturnButton .quick-menu-mobile-label")?.replaceChildren(state.language === "en" ? "Return" : "반납하기");
+  document.querySelector("#qrButton .quick-menu-mobile-label")?.replaceChildren(state.language === "en" ? "QR Scan" : "QR 스캔");
+  document.querySelector("#qrButton .quick-menu-desktop-label")?.replaceChildren(state.language === "en" ? "Equipment QR Scan" : "장비 QR 스캔");
+  document.querySelector(".trust-guide-action")?.replaceChildren(state.language === "en" ? "Guide" : "이용 안내");
   const navLabels = state.language === "en" ? ["Find equipment", "Guide", "My rentals"] : ["장비 찾기", "이용 안내", "나의 대여"];
   document.querySelectorAll(".desktop-nav [data-nav-modal]").forEach((node, index) => { node.textContent = navLabels[index] || node.textContent; });
   document.querySelectorAll("[data-nav-modal='guide'].text-action").forEach((node) => { node.innerHTML = state.language === "en" ? "New here? <strong>Guide</strong>" : "처음이신가요? <strong>이용 안내</strong>"; });
@@ -2237,9 +2242,7 @@ function startStudentRentalRefresh(profile) {
 
 function openNavigationModal(name) {
   if (name === "equipment") {
-    const section = document.querySelector("#equipment");
-    section?.scrollIntoView({ behavior: "smooth", block: "start" });
-    document.querySelector("#equipmentTitle")?.focus({ preventScroll: true });
+    openEquipmentPicker();
     return;
   }
   if (name === "guide") {

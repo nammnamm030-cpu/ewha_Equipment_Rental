@@ -44,9 +44,9 @@
           <div class="hero-copy">
             <h1 id="heroTitle"><span>이화여자대학교 조형예술대학</span><span>장비 대여</span></h1>
             <div class="hero-actions">
-              <button class="primary-action" id="rentButton" type="button">대여하기 (로그인)</button>
-              <button class="secondary-button hero-return" id="heroReturnButton" type="button">반납 신청하기</button>
-              <button class="qr-hero-button" id="qrButton" type="button"><svg class="qr-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 18h2v3h-2zM18 14h3v2h-3z"/></svg> 장비 QR 스캔</button>
+              <button class="primary-action quick-menu-action" id="rentButton" type="button"><svg class="quick-menu-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m3 8 9-5 9 5v11H3zM3 8l9 5 9-5M12 13v6m-4-9 4 2 4-2"/></svg><span class="quick-menu-desktop-label">대여하기 (로그인)</span><span class="quick-menu-mobile-label">대여하기</span></button>
+              <button class="secondary-button hero-return quick-menu-action" id="heroReturnButton" type="button"><svg class="quick-menu-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-2"/></svg><span class="quick-menu-desktop-label">반납 신청하기</span><span class="quick-menu-mobile-label">반납하기</span></button>
+              <button class="qr-hero-button quick-menu-action" id="qrButton" type="button"><svg class="quick-menu-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 18h2v3h-2zM18 14h3v2h-3z"/></svg><span class="quick-menu-desktop-label">장비 QR 스캔</span><span class="quick-menu-mobile-label">QR 스캔</span></button>
               <button class="text-action" type="button" data-nav-modal="guide">처음이신가요? <strong>이용 안내</strong></button>
             </div>
           </div>
@@ -55,6 +55,7 @@
         <div class="trust-bar" aria-label="서비스 현황">
           <div><strong>대여 장소</strong><span>서양화과 사무실 302호 / 기자재실 309호</span></div>
           <div><strong>평일 09–17시</strong><span>수령·반납 가능 · 점심 12–13시 · 공휴일 불가</span></div>
+          <div class="trust-guide"><button class="trust-guide-action" type="button" data-nav-modal="guide">이용 안내</button></div>
         </div>
       </section>
 
