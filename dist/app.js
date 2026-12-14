@@ -130,6 +130,8 @@ const state = {
   operatorWishesError: ""
 };
 let returnHistory = [];
+let returnProfile = null;
+let returnSelectedIds = [];
 let qrScanner = null;
 let scannedEquipmentId = "";
 let operatorReturnName = "";
@@ -141,6 +143,7 @@ const rentalGroupExpansion = new Map();
 let studentRentalSyncTimer = null;
 let authMode = "login";
 let qrAutoAdd = false;
+let qrReturning = false;
 let qrAdminOperation = null;
 let qrDecodeBusy = false;
 let qrHandled = false;
@@ -1283,6 +1286,20 @@ async function renderQrResult(item) {
     showToast(alreadyAdded ? `${item.assetNo || item.name}은 이미 바구니에 있습니다.` : `${item.assetNo || item.name}을 바구니에 담았습니다. 대여 일정은 바구니에서 변경할 수 있어요.`);
     return;
   }
+  if (qrReturning) {
+    const match = returnHistory.find((entry) => String(entry.equipmentId) === String(item.id) || String(entry.assetNo || "") === String(item.assetNo || item.id));
+    if (!match) {
+      elements.qrResult.innerHTML = `<div class="qr-result-card"><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(item.assetNo || item.id)} · 현재 로그인한 계정의 반납 가능 목록에 없습니다.</span><p class="form-error">반납할 장비 QR을 스캔해주세요.</p></div>`;
+      return;
+    }
+    if (!returnSelectedIds.includes(match.equipmentId)) returnSelectedIds.push(match.equipmentId);
+    qrReturning = false;
+    closeDialog(elements.qrDialog);
+    renderReturn(returnHistory, returnProfile || readStudentProfile() || {}, returnSelectedIds);
+    openDialog(elements.returnDialog);
+    showToast(`${match.assetNo || match.name} 장비를 반납 목록에서 선택했어요.`, { centered: true });
+    return;
+  }
   scannedEquipmentId = item.id;
   if (operatorReturnName) {
     const matchingRental = state.applications.find((rental) => (rental.requestType || "대여") === "대여" && rental.requesterName === operatorReturnName && rental.equipmentId === item.id && !["returned", "rejected"].includes(rental.status));
@@ -1547,8 +1564,8 @@ function renderOperatorDashboard(profile) {
     return { ...application, returnRequestRemoteId: returnRequest?.remoteRequestId || null, returnRequested: Boolean(application.returnRequestedAt || returnRequest) };
   });
   const returnGroups = groupRequests(pendingReturnApplications, "반납");
-  const returnApprovalCards = returnGroups.length ? returnGroups.map(({ key, items }) => `<article class="approval-person-group return-person-group" data-return-group="${escapeHtml(key)}"><header class="approval-person-heading"><div><strong>${escapeHtml(items[0].requesterName || "-")}님의 대여 장비</strong><span>${escapeHtml(items[0].studentNumber || "-")} · ${escapeHtml(items[0].requesterEmail || "-")}</span><small>미반납 장비 ${items.length}개 · 학생 반납 신청 여부와 관계없이 표시</small></div></header><div class="approval-group-items">${items.map((application) => `<article class="approval-card return-approval-card approval-equipment-row" data-return-card="${escapeHtml(application.id)}"><label class="approval-equipment-select"><input type="checkbox" data-return-item="${escapeHtml(key)}" value="${escapeHtml(application.id)}" checked /><span><strong>${escapeHtml(application.name || "-")}</strong><small>${escapeHtml(application.assetNo || "")} · ${application.returnRequested ? "학생 반납 신청 접수" : "학생 신청 없이 반납 가능"}</small></span></label><div class="return-admin-components">${(application.returnComponents || []).length ? application.returnComponents.map((component) => `<label><input type="checkbox" data-return-component /> ${escapeHtml(component)}</label>`).join("") : "<span>구성품 없음</span>"}</div><textarea class="return-review-reason" placeholder="처리 메모 (선택)"></textarea><div class="approval-actions"><button class="primary-button" type="button" data-admin-return-scan="${escapeHtml(application.id)}">QR로 반납 확인</button>${application.returnRequestRemoteId ? `<button class="secondary-button" type="button" data-return-hold="${escapeHtml(application.id)}">보류</button><button class="secondary-button" type="button" data-return-reject="${escapeHtml(application.id)}">거절</button>` : ""}</div></article>`).join("")}</div></article>`).join("") : `<p class="approval-empty">현재 대여 중인 반납 대상 장비가 없습니다.</p>`;
-  const returnPanel = `<section class="operator-panel"><div class="operator-panel-heading"><div><p class="section-kicker">RETURN PROCESSING</p><h3>반납 처리</h3><p>대여 중인 장비는 학생이 온라인 반납 신청을 하지 않아도 목록에 표시됩니다. 실물과 구성품 확인 후 처리하세요.</p></div><span class="qr-return-hint">장비별 QR 스캔으로 반납을 확인합니다.</span></div><div class="approval-list">${returnApprovalCards}</div></section>`;
+  const returnApprovalCards = returnGroups.length ? returnGroups.map(({ key, items }) => `<article class="approval-person-group return-person-group" data-return-group="${escapeHtml(key)}"><header class="approval-person-heading"><div><strong>${escapeHtml(items[0].requesterName || "-")}님의 대여 장비</strong><span>${escapeHtml(items[0].studentNumber || "-")} · ${escapeHtml(items[0].requesterEmail || "-")}</span><small>미반납 장비 ${items.length}개 · 학생 반납 신청 여부와 관계없이 표시</small></div><div class="return-group-actions"><label><input type="checkbox" data-return-select-group="${escapeHtml(key)}" checked /><span>신청 전체 선택</span></label><button class="secondary-button" type="button" data-return-components-group="${escapeHtml(key)}">구성품 전체 확인</button><button class="primary-button" type="button" data-return-approve-group="${escapeHtml(key)}">이 신청 반납 승인</button></div></header><div class="approval-group-items">${items.map((application) => `<article class="approval-card return-approval-card approval-equipment-row" data-return-card="${escapeHtml(application.id)}"><label class="approval-equipment-select"><input type="checkbox" data-return-item="${escapeHtml(key)}" value="${escapeHtml(application.id)}" checked /><span><strong>${escapeHtml(application.name || "-")}</strong><small>${escapeHtml(application.assetNo || "")} · ${application.returnRequested ? "학생 반납 신청 접수" : "학생 신청 없이 반납 가능"}</small></span></label><div class="return-admin-components">${(application.returnComponents || []).length ? application.returnComponents.map((component) => `<label><input type="checkbox" data-return-component /> ${escapeHtml(component)}</label>`).join("") : "<span>구성품 없음</span>"}</div><textarea class="return-review-reason" placeholder="처리 메모 (선택)"></textarea><div class="approval-actions"><button class="primary-button" type="button" data-admin-return-scan="${escapeHtml(application.id)}">QR로 반납 확인</button>${application.returnRequestRemoteId ? `<button class="secondary-button" type="button" data-return-hold="${escapeHtml(application.id)}">보류</button><button class="secondary-button" type="button" data-return-reject="${escapeHtml(application.id)}">거절</button>` : ""}</div></article>`).join("")}</div></article>`).join("") : `<p class="approval-empty">현재 대여 중인 반납 대상 장비가 없습니다.</p>`;
+  const returnPanel = `<section class="operator-panel return-processing-panel"><div class="operator-panel-heading"><div><p class="section-kicker">RETURN PROCESSING</p><h3>반납 처리</h3><p>대여 중인 장비는 학생이 온라인 반납 신청을 하지 않아도 목록에 표시됩니다. 실물과 구성품 확인 후 처리하세요.</p></div><span class="qr-return-hint">장비별 QR 스캔으로 반납을 확인합니다.</span></div><div class="return-bulk-actions"><label><input type="checkbox" data-return-select-all checked /><span>전체 장비 선택</span></label><button class="secondary-button" type="button" data-return-components-all>구성품 전체 확인</button><button class="secondary-button operator-return-approve-selected" type="button">선택 반납 승인</button><button class="primary-button operator-return-approve-all" type="button" ${pendingReturnApplications.length ? "" : "disabled"}>전체 반납 승인</button></div><div class="approval-list">${returnApprovalCards}</div></section>`;
   const wishRows = state.operatorWishes?.length ? state.operatorWishes.map((wish) => `<article class="operator-wish-row"><div><strong>${escapeHtml(wish.equipment_name || "희망 장비")}</strong><span>${escapeHtml(wish.category || "기타")}</span></div><time datetime="${escapeHtml(wish.created_at || "")}">${wish.created_at ? new Date(wish.created_at).toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" }) : "신청일 미상"}</time></article>`).join("") : state.operatorWishesError ? `<p class="approval-empty">${escapeHtml(state.operatorWishesError)}</p>` : state.operatorWishes === null ? `<p class="approval-empty">희망 장비 신청을 불러오는 중입니다.</p>` : `<p class="approval-empty">접수된 희망 장비 신청이 없습니다.</p>`;
   const wishPanel = `<section class="operator-panel"><div class="operator-panel-heading"><div><p class="section-kicker">EQUIPMENT WISHES</p><h3>희망 장비 신청</h3><p>학생들이 요청한 장비와 종류, 신청일을 확인할 수 있습니다.</p></div></div><div class="operator-wish-list">${wishRows}</div></section>`;
   const activities = readStorage("borrowbom-admin-activity-v1", []);
@@ -1799,6 +1816,12 @@ function renderOperatorDashboard(profile) {
     const results = await Promise.all(ids.map((id) => updateReturnRequest(id, "returned", true)));
     const successCount = results.filter(Boolean).length;
     const failedCount = ids.length - successCount;
+    if (successCount && window.BorrowbomSupabase?.isReady()) {
+      await refreshOperatorApplications(profile);
+      await initializeSupabaseEquipment();
+      await refreshRentalAvailability();
+      renderRentals();
+    }
     renderOperatorDashboard(profile);
     showToast(failedCount ? `${successCount}개 처리 완료, ${failedCount}개는 상태·권한·구성품을 확인해주세요.` : `${successCount}개 장비의 반납을 승인했습니다.`);
   };
@@ -1812,7 +1835,36 @@ function renderOperatorDashboard(profile) {
     const ids = [...elements.operatorBody.querySelectorAll(`[data-return-item="${CSS.escape(key)}"]:checked`)].map((input) => input.value);
     approveReturnIds(ids);
   }));
-  elements.operatorBody.querySelector(".operator-return-approve-all")?.addEventListener("click", () => approveReturnIds(pendingReturnApplications.map((application) => application.id)));
+  elements.operatorBody.querySelector(".operator-return-approve-selected")?.addEventListener("click", () => {
+    const ids = [...elements.operatorBody.querySelectorAll("[data-return-item]:checked")].map((input) => input.value);
+    approveReturnIds(ids);
+  });
+  elements.operatorBody.querySelector(".operator-return-approve-all")?.addEventListener("click", () => {
+    if (!pendingReturnApplications.length) { showToast("반납 처리할 장비가 없습니다."); return; }
+    if (!window.confirm(`현재 반납 목록 ${pendingReturnApplications.length}개를 모두 반납 완료 처리할까요? 실물과 구성품을 확인한 장비만 진행하세요.`)) return;
+    approveReturnIds(pendingReturnApplications.map((application) => application.id));
+  });
+  elements.operatorBody.querySelector("[data-return-select-all]")?.addEventListener("change", (event) => {
+    elements.operatorBody.querySelectorAll("[data-return-item]").forEach((input) => { input.checked = event.currentTarget.checked; });
+    elements.operatorBody.querySelectorAll("[data-return-select-group]").forEach((input) => { input.checked = event.currentTarget.checked; });
+  });
+  elements.operatorBody.querySelectorAll("[data-return-select-group]").forEach((groupToggle) => groupToggle.addEventListener("change", () => {
+    const key = groupToggle.dataset.returnSelectGroup;
+    elements.operatorBody.querySelectorAll(`[data-return-item="${CSS.escape(key)}"]`).forEach((input) => { input.checked = groupToggle.checked; });
+    const items = [...elements.operatorBody.querySelectorAll("[data-return-item]")];
+    const selectAll = elements.operatorBody.querySelector("[data-return-select-all]");
+    if (selectAll) selectAll.checked = items.length > 0 && items.every((input) => input.checked);
+  }));
+  const markReturnComponentsChecked = (cards) => cards.forEach((card) => card.querySelectorAll("[data-return-component]").forEach((input) => { input.checked = true; }));
+  elements.operatorBody.querySelector("[data-return-components-all]")?.addEventListener("click", () => {
+    markReturnComponentsChecked([...elements.operatorBody.querySelectorAll("[data-return-card]")]);
+    showToast("모든 장비의 구성품을 확인 처리했습니다. 실물 확인 후 승인해주세요.");
+  });
+  elements.operatorBody.querySelectorAll("[data-return-components-group]").forEach((button) => button.addEventListener("click", () => {
+    const group = elements.operatorBody.querySelector(`[data-return-group="${CSS.escape(button.dataset.returnComponentsGroup)}"]`);
+    if (group) markReturnComponentsChecked([...group.querySelectorAll("[data-return-card]")]);
+    showToast("해당 신청의 구성품을 확인 처리했습니다. 실물 확인 후 승인해주세요.");
+  }));
 }
 
 function loadQrGeneratorLibrary() {
@@ -1867,32 +1919,55 @@ async function openAllEquipmentQrPrint() {
 }
 
 async function openReturnWorkspace(profile, preselectedIds = []) {
+  await equipmentInitialization;
   let history = [];
   const adapter = window.BorrowbomSupabase;
   if (adapter && adapter.isReady()) {
-    const result = await adapter.listStudentRentalRequests(profile);
-    if (!result.error && Array.isArray(result.data)) {
-      history = result.data.filter((request) => request.request_type === "대여" && ["대여 중", "renting"].includes(request.status)).flatMap((request) => (request.rental_request_items || []).map((item) => ({
-        equipmentId: item.equipment_id, assetNo: item.asset_no_snapshot, name: item.equipment_name_snapshot,
-        startDate: request.start_date, endDate: request.end_date, status: request.status, requestId: request.id
-      })));
-    }
-  } else {
-    history = state.applications.filter((application) => (application.requestType || "대여") === "대여" && ["renting", "대여 중"].includes(application.status) && String(application.requesterEmail || "").trim().toLowerCase() === String(profile.email || "").trim().toLowerCase() && String(application.studentNumber || "").trim().toUpperCase() === String(profile.studentNumber || "").trim().toUpperCase() && application.requesterName === profile.name).map((application) => ({
-      equipmentId: application.equipmentId, assetNo: application.assetNo, name: application.name,
-      startDate: application.startDate, endDate: application.endDate, status: application.status, requestId: application.id
-    }));
+    try {
+      const result = await adapter.listStudentRentalRequests(profile);
+      if (!result.error && Array.isArray(result.data)) {
+        history = result.data.filter((request) => request.request_type === "대여").flatMap((request) => (request.rental_request_items || [])
+          .filter((item) => !item.returned_at && !item.return_requested_at && (item.checked_out_at || ["renting", "return_hold"].includes(normalizeRentalStatus(request.status))))
+          .map((item) => ({
+            equipmentId: item.equipment_id, assetNo: item.asset_no_snapshot, name: item.equipment_name_snapshot,
+            startDate: request.start_date, endDate: request.end_date, status: item.checked_out_at ? "renting" : normalizeRentalStatus(request.status), requestId: request.id
+          })));
+      }
+    } catch (_) { /* Show matching local rentals if the remote read is unavailable. */ }
   }
+  const localHistory = state.applications
+    .filter((application) => (application.requestType || "대여") === "대여"
+      && normalizeRentalStatus(application.status) === "renting"
+      && !application.returnedAt && !application.returnRequestedAt && application.returnReviewStatus !== "return_hold"
+      && String(application.requesterEmail || "").trim().toLowerCase() === String(profile.email || "").trim().toLowerCase()
+      && String(application.studentNumber || "").trim().toUpperCase() === String(profile.studentNumber || "").trim().toUpperCase()
+      && String(application.requesterName || "").trim() === String(profile.name || "").trim())
+    .map((application) => ({
+      equipmentId: application.equipmentId, assetNo: application.assetNo, name: application.name,
+      startDate: application.startDate, endDate: application.endDate, status: "renting",
+      requestId: application.remoteRequestId || application.requestId || application.id
+    }));
+  const remoteIds = new Set(history.map((entry) => entry.equipmentId));
+  history = [...history, ...localHistory.filter((entry) => !remoteIds.has(entry.equipmentId))];
+  history.sort((a, b) => String(a.endDate || "").localeCompare(String(b.endDate || "")));
   returnHistory = history;
+  returnProfile = profile;
+  returnSelectedIds = preselectedIds;
   renderReturn(history, profile, preselectedIds);
   openDialog(elements.returnDialog);
 }
 
 function renderReturn(history = [], profile = {}, preselectedIds = []) {
   const entries = history;
-  const equipmentOptions = entries.map((entry) => `<label class="return-item-option"><input type="checkbox" name="equipmentIds" value="${escapeHtml(entry.equipmentId)}" data-return-item ${preselectedIds.includes(entry.equipmentId) ? "checked" : ""} /><span><strong>${escapeHtml(entry.name)}</strong><small>${escapeHtml(entry.assetNo || "식별번호 미등록")}${entry.startDate ? ` · ${escapeHtml(entry.startDate)} ~ ${escapeHtml(entry.endDate || "")}` : ""}</small></span></label>`).join("");
-  elements.returnBody.innerHTML = `<div class="return-student-context"><strong>${escapeHtml(profile.name || "학생")}님의 반납 신청</strong><span>${history.length ? "내가 대여한 장비를 여러 개 선택한 뒤 한 번에 신청할 수 있어요." : "현재 반납할 수 있는 본인 대여 장비가 없습니다."}</span></div>${history.length ? `<div class="return-history-note">현재 반납 가능한 대여 ${history.length}건을 찾았어요.</div>` : `<div class="return-history-empty">본인 대여 내역이 있을 때만 반납 장비가 표시됩니다.</div>`}<form id="returnForm" novalidate>
-    <div class="return-equipment return-multi-list"><label class="return-list-label">반납할 장비 <span aria-hidden="true">*</span></label><label class="return-select-all"><input id="returnSelectAll" type="checkbox" /> 전체 선택</label>${equipmentOptions}</div>
+  const equipmentOptions = entries.map((entry) => {
+    const item = equipment.find((candidate) => candidate.id === entry.equipmentId);
+    const matches = `${entry.name || ""} ${entry.assetNo || ""} ${item?.category || ""}`.toLocaleLowerCase("ko-KR");
+    return `<label class="return-item-option" data-return-search-text="${escapeHtml(matches)}"><input type="checkbox" name="equipmentIds" value="${escapeHtml(entry.equipmentId)}" data-return-item ${preselectedIds.includes(entry.equipmentId) ? "checked" : ""} /><img src="${escapeHtml(imageUrlForEquipment(item || entry))}" alt="" /><span><small>${escapeHtml(item?.category || "장비")}</small><strong>${escapeHtml(entry.name)}</strong><small>${escapeHtml(entry.assetNo || "식별번호 미등록")} · ${formatDate(entry.startDate)} ~ ${formatDate(entry.endDate)}</small></span><em>대여 중</em></label>`;
+  }).join("");
+  elements.returnBody.innerHTML = `<div class="return-student-context"><strong>${escapeHtml(profile.name || "학생")}님의 반납 신청</strong><span>대여 중인 장비 ${history.length}개 · 반납할 장비를 선택하고 구성품을 확인해주세요.</span></div>
+    <div class="return-workspace-toolbar"><label class="return-search"><span class="sr-only">반납할 장비 검색</span><input type="search" id="returnEquipmentSearch" placeholder="장비명 또는 식별번호 검색" /></label><button class="secondary-button return-qr-button" type="button" data-return-qr><svg class="qr-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 18h2v3h-2zM18 14h3v2h-3z"/></svg>장비 QR 스캔</button></div>
+    ${history.length ? `<div class="return-history-note" role="status">반납 가능한 장비 ${history.length}개</div>` : `<div class="return-history-empty">현재 반납할 수 있는 본인 대여 장비가 없습니다.</div>`}<form id="returnForm" novalidate>
+    <div class="return-equipment return-multi-list"><div class="return-list-heading"><label class="return-list-label">반납할 장비 <span aria-hidden="true">*</span></label><label class="return-select-all"><input id="returnSelectAll" type="checkbox" /> 전체 선택</label></div><div class="return-item-grid">${equipmentOptions}</div><p class="return-no-search-results" hidden>검색 결과가 없습니다.</p></div>
     <div id="returnComponents" class="component-checklist" aria-live="polite"></div>
     <div class="student-fields">
       <div class="field"><label for="returnerName">이름 <span aria-hidden="true">*</span></label><input id="returnerName" name="requesterName" type="text" autocomplete="name" value="${escapeHtml(profile.name || "")}" required /></div>
@@ -1913,6 +1988,21 @@ function renderReturn(history = [], profile = {}, preselectedIds = []) {
   if (preselectedIds.length) renderComponents();
   selectAll?.addEventListener("change", () => { form.querySelectorAll("[data-return-item]").forEach((checkbox) => { checkbox.checked = selectAll.checked; }); renderComponents(); });
   form.querySelectorAll("[data-return-item]").forEach((checkbox) => checkbox.addEventListener("change", () => { selectAll.checked = [...form.querySelectorAll("[data-return-item]")].every((item) => item.checked); renderComponents(); }));
+  form.querySelectorAll("[data-return-item]").forEach((checkbox) => checkbox.addEventListener("change", () => { returnSelectedIds = [...form.querySelectorAll("[data-return-item]:checked")].map((item) => item.value); }));
+  elements.returnBody.querySelector("#returnEquipmentSearch")?.addEventListener("input", (event) => {
+    const query = event.currentTarget.value.trim().toLocaleLowerCase("ko-KR");
+    let visible = 0;
+    elements.returnBody.querySelectorAll("[data-return-search-text]").forEach((card) => { const show = !query || card.dataset.returnSearchText.includes(query); card.hidden = !show; if (show) visible += 1; });
+    elements.returnBody.querySelector(".return-no-search-results").hidden = visible > 0;
+  });
+  elements.returnBody.querySelector("[data-return-qr]")?.addEventListener("click", () => {
+    returnSelectedIds = [...form.querySelectorAll("[data-return-item]:checked")].map((item) => item.value);
+    qrReturning = true;
+    qrAutoAdd = false;
+    closeDialog(elements.returnDialog);
+    document.querySelector(".qr-intro").textContent = "대여 중인 장비의 QR을 스캔하거나 사진을 선택해 반납할 장비를 확인하세요.";
+    openQrDialog();
+  });
   if (scannedEquipmentId) form.querySelector(`[data-return-item][value="${CSS.escape(scannedEquipmentId)}"]`)?.click();
   form.addEventListener("submit", submitReturn);
 }
@@ -2671,7 +2761,7 @@ document.querySelector("#mobileRentButton").addEventListener("click", () => { if
 document.querySelector("#mobileReturnButton").addEventListener("click", () => { const profile = readStudentProfile(); if (profile) openReturnWorkspace(profile); else openStudentCheck("return"); });
 document.querySelector("#qrManualButton").addEventListener("click", async () => { await equipmentInitialization; await renderQrResult(findEquipmentByCode(elements.qrManualCode.value)); });
 elements.qrDialog.addEventListener("click", (event) => { if (event.target.closest(".close-qr")) closeDialog(elements.qrDialog); });
-elements.qrDialog.addEventListener("close", () => { if (qrScanner?.isScanning) { try { qrScanner.stop().catch(() => {}); } catch (_) {} } qrScanner = null; });
+elements.qrDialog.addEventListener("close", () => { qrReturning = false; if (qrScanner?.isScanning) { try { qrScanner.stop().catch(() => {}); } catch (_) {} } qrScanner = null; });
 
 [elements.detailDialog, elements.equipmentPickerDialog, elements.basketDialog, elements.returnDialog, elements.authDialog, elements.operatorDialog, elements.qrDialog, elements.rentalConfirmDialog, elements.pickupConfirmDialog, elements.extensionDialog, document.querySelector("#wishDialog"), document.querySelector("#guideDialog"), document.querySelector("#rentalsDialog")].filter(Boolean).forEach((dialog) => {
   dialog.addEventListener("close", syncModalScroll);
