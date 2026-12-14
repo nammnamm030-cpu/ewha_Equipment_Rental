@@ -100,6 +100,15 @@
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
       return this.client.from("rental_requests").update({ status: status }).eq("id", requestId).select("id,status").single();
     },
+    async cancelStudentRentalRequest(requestId, profile) {
+      if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
+      return this.client.rpc("cancel_student_rental_request", {
+        p_request_id: requestId,
+        p_requester_name: profile.name,
+        p_requester_email: profile.email,
+        p_student_number: profile.studentNumber
+      });
+    },
     async reviewRentalRequest(requestId, approve, note) {
       if (!this.isReady()) return { data: null, error: this.error || "Supabase 설정 없음" };
       return this.client.rpc("admin_review_rental_request", { p_request_id: requestId, p_approve: Boolean(approve), p_note: note || null });

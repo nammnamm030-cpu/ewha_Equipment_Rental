@@ -2360,6 +2360,52 @@ function rentalRequestGroupKey(rental) {
   return localIdMatch ? `local:${localIdMatch[1]}-${localIdMatch[2]}` : `local:${rental.id}`;
 }
 
+async function cancelRentalGroup(groupKey) {
+  const profile = readStudentProfile();
+  const groupItems = state.applications.filter((rental) =>
+    (rental.requestType || "대여") === "대여" && rentalRequestGroupKey(rental) === groupKey
+  );
+  if (!profile || !groupItems.length) return;
+  const canCancel = groupItems.every((rental) =>
+    ["applied", "approved", "신청", "승인", "수령 대기"].includes(rental.status)
+    && !rental.checkedOutAt && !rental.returnedAt
+  );
+  if (!canCancel) {
+    showToast("장비 수령 처리가 시작된 신청은 취소할 수 없습니다.");
+    return;
+  }
+  const equipmentNames = groupItems.map((rental) => `${rental.name || "장비"} (${rental.assetNo || "관리번호 미등록"})`).join("\n");
+  if (!window.confirm(`이 신청 건의 장비 ${groupItems.length}개를 모두 취소할까요?\n\n${equipmentNames}`)) return;
+  const requestId = groupItems[0].remoteRequestId;
+  const adapter = window.BorrowbomSupabase;
+  if (requestId) {
+    if (!adapter?.isReady()) {
+      showToast("Supabase 연결을 확인한 뒤 다시 시도해주세요.");
+      return;
+    }
+    const result = await adapter.cancelStudentRentalRequest(requestId, profile);
+    if (result?.error) {
+      const code = result.error.code || "";
+      showToast(code === "42501"
+        ? "신청자 정보가 확인되지 않아 취소하지 못했습니다. 본인 계정으로 다시 로그인해주세요."
+        : code === "22023"
+          ? result.error.message || "현재 상태에서는 신청을 취소할 수 없습니다."
+          : "신청 취소에 실패했습니다. 잠시 후 다시 시도해주세요.");
+      return;
+    }
+  }
+  state.applications.forEach((rental) => {
+    if ((rental.requestType || "대여") === "대여" && rentalRequestGroupKey(rental) === groupKey) {
+      rental.status = "cancelled";
+      rental.requestStatus = "취소";
+    }
+  });
+  writeStorage(storageKeys.applications, state.applications);
+  renderRentals();
+  if (document.querySelector("#rentalsDialog")?.open) copySectionIntoModal("#my-rentals", document.querySelector("#rentalsDialogBody"));
+  showToast("대여 신청을 취소했습니다.");
+}
+
 function renderRentals() {
   const profile = readStudentProfile();
   document.body.classList.toggle("student-authenticated", Boolean(profile));
@@ -2468,7 +2514,6 @@ function renderRentals() {
       <div class="rental-equipment-state"><span class="status-chip ${escapeHtml(displayState.key)}">${escapeHtml(displayState.label)}</span>${timing ? `<small class="rental-countdown${daysLeft < 0 ? " is-overdue" : ""}">${timing}</small>` : ""}</div>
       <div class="rental-equipment-actions">
         ${["renting", "overdue", "extension-review"].includes(displayState.key) ? `${displayState.key !== "extension-review" ? `<button class="rental-extension-button" type="button" data-extension-rental="${escapeHtml(rental.id)}">연장</button>` : ""}<button class="rental-return-button" type="button" data-return-one="${escapeHtml(rental.equipmentId)}">반납 신청</button>` : ""}
-        ${["applied", "신청"].includes(rental.status) ? `<button class="rental-cancel-button" type="button" data-cancel-rental="${escapeHtml(rental.id)}">신청 취소</button>` : ""}
         ${["returned", "rejected", "cancelled"].includes(rental.status) ? `<button class="rental-print-button" type="button" data-print-rental="${escapeHtml(rental.id)}">내역</button>` : ""}
         ${rental.returnReviewStatus ? `<small class="return-review-message">반납 ${rental.returnReviewStatus === "returned" ? "승인" : rental.returnReviewStatus === "rejected" ? "거절" : "보류"}${rental.returnReviewReason ? ` · ${escapeHtml(rental.returnReviewReason)}` : ""}</small>` : ""}
       </div>
@@ -2481,11 +2526,15 @@ function renderRentals() {
     const stateSummary = checkedOutCount > 0 && checkedOutCount < group.items.length ? "일부 수령" : [...new Set(group.items.map((rental) => getRentalState(rental).label))].join(" · ");
     const expanded = rentalGroupExpansion.has(group.key) ? rentalGroupExpansion.get(group.key) : activeGroups[0]?.key === group.key;
     const pickupLocations = [...new Set(group.items.filter((rental) => rental.status === "approved").map((rental) => rental.location || equipment.find((item) => item.id === rental.equipmentId)?.location || "309호"))];
+    const canCancelGroup = group.items.length > 0 && group.items.every((rental) =>
+      ["applied", "approved"].includes(rental.status) && !rental.checkedOutAt && !rental.returnedAt
+    );
     return `<details class="rental-request-card${group.priority === 0 ? " is-overdue" : group.priority === 1 ? " is-due-soon" : ""}" data-rental-group="${escapeHtml(group.key)}" ${expanded ? "open" : ""}>
       <summary class="rental-request-heading"><strong>대여 신청 <span>${group.items.length}개</span></strong><span class="rental-request-summary-meta"><span>${formatDate(first.startDate)} – ${formatDate(first.endDate)}</span>${groupDate ? `<small>${groupDate}</small>` : ""}<em>${escapeHtml(stateSummary)}</em></span></summary>
       <div class="rental-request-meta"><span><small>대여 기간</small><strong>${formatDate(first.startDate)} – ${formatDate(first.endDate)}</strong></span><span><small>이용 목적</small><strong>${escapeHtml(first.purpose || "대여 신청")}</strong></span></div>
       <div class="rental-equipment-list">${group.items.map(renderEquipmentRow).join("")}</div>
       ${pickupLocations.map((location) => `<button class="rental-pickup-button request-pickup-button" type="button" data-pickup-info="${escapeHtml(location)}">수령 안내 · ${escapeHtml(location)}</button>`).join("")}
+      ${canCancelGroup ? `<div class="rental-request-footer"><span>이 신청 건의 장비 전체가 취소됩니다.</span><button class="rental-cancel-button" type="button" data-cancel-request="${escapeHtml(group.key)}">신청 취소</button></div>` : ""}
     </details>`;
   };
   const bulkReturn = activeGroups.flatMap((group) => group.items).filter((rental) => rental.status === "renting").length > 1 ? `<button class="bulk-return-button" type="button" data-return-bulk>여러 장비 일괄 반납 신청</button>` : "";
@@ -2521,19 +2570,7 @@ function renderRentals() {
   elements.rentalList.querySelectorAll("[data-return-one]").forEach((button) => button.addEventListener("click", () => openReturnWorkspace(profile, [button.dataset.returnOne])));
   elements.rentalList.querySelector("[data-return-bulk]")?.addEventListener("click", () => openReturnWorkspace(profile, activeGroups.flatMap((group) => group.items).filter((rental) => rental.status === "renting").map((rental) => rental.equipmentId)));
   elements.rentalList.querySelectorAll("[data-print-rental]").forEach((button) => button.addEventListener("click", () => printRental(button.dataset.printRental)));
-  elements.rentalList.querySelectorAll("[data-cancel-rental]").forEach((button) => button.addEventListener("click", async () => {
-    const rental = state.applications.find((entry) => entry.id === button.dataset.cancelRental);
-    if (!rental || !["applied", "신청"].includes(rental.status)) return;
-    const linkedItem = equipment.find((item) => item.id === rental.equipmentId);
-    const model = linkedItem ? equipmentDisplayFields(linkedItem).name : rental.name || "장비";
-    if (!window.confirm(`${model} · 관리번호 ${rental.assetNo || linkedItem?.assetNo || "미등록"} 신청을 취소할까요?`)) return;
-    const adapter = window.BorrowbomSupabase;
-    if (adapter && adapter.isReady() && rental.remoteRequestId) await adapter.updateRentalRequestStatus(rental.remoteRequestId, "취소");
-    rental.status = "cancelled";
-    writeStorage(storageKeys.applications, state.applications);
-    renderRentals();
-    showToast("대여 신청을 취소했습니다.");
-  }));
+  elements.rentalList.querySelectorAll("[data-cancel-request]").forEach((button) => button.addEventListener("click", () => cancelRentalGroup(button.dataset.cancelRequest)));
 }
 
 function updateRentalsView(tab, filter) {
@@ -2845,7 +2882,7 @@ document.querySelector("#rentalsDialogBody")?.addEventListener("click", async (e
   const pickup = event.target.closest("[data-pickup-info]");
   const extension = event.target.closest("[data-extension-rental]");
   const print = event.target.closest("[data-print-rental]");
-  const cancel = event.target.closest("[data-cancel-rental]");
+  const cancel = event.target.closest("[data-cancel-request]");
   if (tab) { updateRentalsView(tab.dataset.rentalsTab, "all"); return; }
   if (quickFilter) { updateRentalsView(quickFilter.dataset.rentalQuickFilter === "returned" ? "past" : "active", quickFilter.dataset.rentalQuickFilter); return; }
   if (returnOne) { const profile = readStudentProfile(); if (profile) openReturnWorkspace(profile, [returnOne.dataset.returnOne]); return; }
@@ -2853,19 +2890,7 @@ document.querySelector("#rentalsDialogBody")?.addEventListener("click", async (e
   if (pickup) { showToast(`학생증을 지참하고 ${pickup.dataset.pickupInfo}에서 수령해주세요.`, { centered: true }); return; }
   if (extension) { openExtensionDialog(extension.dataset.extensionRental); return; }
   if (print) { printRental(print.dataset.printRental); return; }
-  if (!cancel) return;
-  const rental = state.applications.find((entry) => entry.id === cancel.dataset.cancelRental);
-  if (!rental || !["applied", "신청"].includes(rental.status)) return;
-  const adapter = window.BorrowbomSupabase;
-  if (adapter?.isReady() && rental.remoteRequestId) {
-    const result = await adapter.updateRentalRequestStatus(rental.remoteRequestId, "취소");
-    if (result?.error) { showToast("신청을 취소하지 못했습니다. 잠시 후 다시 시도해주세요."); return; }
-  }
-  rental.status = "cancelled";
-  writeStorage(storageKeys.applications, state.applications);
-  renderRentals();
-  copySectionIntoModal("#my-rentals", document.querySelector("#rentalsDialogBody"));
-  showToast("대여 신청을 취소했습니다.");
+  if (cancel) { await cancelRentalGroup(cancel.dataset.cancelRequest); return; }
 });
 document.querySelector("#rentalsDialogBody")?.addEventListener("change", (event) => {
   if (event.target.matches("[data-rental-status-filter]")) updateRentalsView(null, event.target.value);
