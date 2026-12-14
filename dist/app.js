@@ -1966,7 +1966,7 @@ function renderReturn(history = [], profile = {}, preselectedIds = []) {
   }).join("");
   elements.returnBody.innerHTML = `<div class="return-student-context"><strong>${escapeHtml(profile.name || "학생")}님의 반납 신청</strong><span>대여 중인 장비 ${history.length}개 · 반납할 장비를 선택하고 구성품을 확인해주세요.</span></div>
     <div class="picker-toolbar return-picker-toolbar"><label class="sr-only" for="returnEquipmentSearch">장비명 또는 식별번호 검색</label><input type="search" id="returnEquipmentSearch" placeholder="장비명 또는 식별번호 검색" /><button class="secondary-button picker-qr-button" type="button" data-return-qr><svg class="qr-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 18h2v3h-2zM18 14h3v2h-3z"/></svg>QR로 담기</button></div>
-    ${history.length ? `<div class="return-history-note" role="status">반납 가능한 장비 ${history.length}개</div>` : `<div class="return-history-empty">현재 반납할 수 있는 본인 대여 장비가 없습니다.</div>`}<form id="returnForm" novalidate>
+    ${history.length ? "" : `<div class="return-history-empty">현재 반납할 수 있는 본인 대여 장비가 없습니다.</div>`}<form id="returnForm" novalidate>
     <div class="return-equipment return-multi-list"><div class="return-list-heading"><label class="return-list-label">반납할 장비 <span aria-hidden="true">*</span></label><label class="return-select-all"><input id="returnSelectAll" type="checkbox" /> 전체 선택</label></div><div class="equipment-grid equipment-picker-grid return-picker-grid">${equipmentOptions}</div><p class="return-no-search-results" hidden>검색 결과가 없습니다.</p></div>
     <div id="returnComponents" class="component-checklist" aria-live="polite"></div>
     <div class="student-fields">
@@ -2047,7 +2047,14 @@ async function submitReturn(event) {
       endDate: new Date().toISOString().slice(0, 10), returnComponentsConfirmed: true,
       items: selectedItems.map((item) => ({ equipmentId: item.id, assetNo: item.assetNo, name: item.name }))
     });
-    if (remoteResult.error) { submitButton.disabled = false; error.textContent = "반납 신청을 저장하지 못했어요. 잠시 후 다시 시도해주세요."; return; }
+    if (remoteResult.error) {
+      submitButton.disabled = false;
+      const message = String(remoteResult.error.message || "");
+      error.textContent = message.includes("실제 대여 중이 아닌 장비")
+        ? "출고 기록이 누락된 기존 대여 장비가 포함되어 있어 신청을 처리하지 못했습니다. 목록을 새로고침한 뒤 다시 시도해주세요."
+        : message || "반납 신청을 저장하지 못했어요. 잠시 후 다시 시도해주세요.";
+      return;
+    }
   }
   const timestamp = Date.now();
   const applications = selectedItems.map((item, index) => ({ id: `RETURN-${timestamp}-${index}`, equipmentId: item.id, category: item.category, name: item.name, symbol: symbolForCategory(item.category), color: item.color, assetNo: item.assetNo, requesterName: name.value, requesterPhone: phone.value, requesterEmail: email.value, studentNumber: studentNumber.value, purpose: "반납 신청", startDate: new Date().toISOString().slice(0, 10), endDate: new Date().toISOString().slice(0, 10), location: item.location, status: "applied", requestType: "반납", sourceRequestId, returnComponentsConfirmed: true, returnComponents: item.components || [], createdAt: new Date().toISOString() }));
