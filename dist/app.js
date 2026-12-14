@@ -1219,8 +1219,7 @@ async function bootstrapAdminPage() {
     }
     if (user) await adapter.client.auth.signOut();
   }
-  authMode = "login";
-  openStudentCheck("operator");
+  window.top.location.replace(new URL("index.html", window.location.href).href);
 }
 
 async function refreshOperatorWishes(profile) {
